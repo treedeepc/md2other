@@ -34,9 +34,13 @@ Word updates the automatic contents field when the document is opened.
 The default target is the source directory with the source file name and the
 selected extension. For PNG, choose whether to split by page and select
 72, 96, 150, 200, or 300 DPI. **Merge all pages into one PNG** is selected by
-default; uncheck it to create `document.png`, `document-2.png`, and so on.
+default; uncheck it to choose an output directory and generate
+`document-png/document-01.png`, `document-02.png`, and so on.
 Images that cannot be downloaded become visible placeholders and are reported
 in the success notification.
+
+SVG images are currently supported only in Word exports. PDF and PNG exports
+may render SVG images as blank.
 
 ## Build
 
