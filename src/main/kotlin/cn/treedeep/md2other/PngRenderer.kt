@@ -158,17 +158,17 @@ class PngRenderer {
             .withHtmlContent(html, null)
             .useFastMode()
             .also { builder ->
-                registerFont(builder, "/fonts/NotoSansSC-Regular.ttf", 400)
-                registerFont(builder, "/fonts/NotoSansSC-Bold.ttf", 700)
+                registerFont(builder, 400, FontResources::regularStream)
+                registerFont(builder, 700, FontResources::boldStream)
             }
 
-    private fun registerFont(builder: Java2DRendererBuilder, resource: String, weight: Int) {
+    private fun registerFont(
+        builder: Java2DRendererBuilder,
+        weight: Int,
+        stream: () -> InputStream,
+    ) {
         builder.useFont(
-            FSSupplier<InputStream> {
-                checkNotNull(javaClass.getResourceAsStream(resource)) {
-                    "Missing font resource $resource"
-                }
-            },
+            FSSupplier<InputStream>(stream),
             "Md2Other Sans",
             weight,
             FontStyle.NORMAL,
