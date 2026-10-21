@@ -2,6 +2,23 @@
 
 # Markdown Export Changelog
 
+## [Unreleased]
+
+## [1.0.1] - 2026-10-22
+
+### Changed
+
+- Rename the plugin to **Markdown Export**.
+- Align the export dialog controls and show format-specific options.
+- Preserve and refine Markdown and HTML horizontal rules.
+- Remember the previous export format, DPI, pagination, and navigation options.
+
+### Added
+
+- English and Simplified Chinese UI localization.
+- Official website links in plugin metadata and documentation.
+- Marketplace screenshots and a safer long-image PNG size limit.
+
 ## [1.0.0] - 2026-10-21
 
 ### Added
