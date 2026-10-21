@@ -9,8 +9,6 @@ import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.rendering.ImageType
 import org.apache.pdfbox.rendering.PDFRenderer
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Entities
 import java.awt.image.BufferedImage
 import java.io.InputStream
 import java.nio.file.Files
@@ -26,23 +24,12 @@ class PngRenderer {
         splitPages: Boolean,
         dpi: Float,
     ): List<Path> {
-        val pngHtml = prepareHtml(html)
         return if (splitPages) {
-            renderPageDirectory(pngHtml, target, dpi)
+            renderPageDirectory(html, target, dpi)
         } else {
-            renderLongImage(pngHtml, target, dpi)
+            renderLongImage(html, target, dpi)
             listOf(target)
         }
-    }
-
-    internal fun prepareHtml(html: String): String {
-        val document = Jsoup.parse(html, "", org.jsoup.parser.Parser.xmlParser())
-        document.select("hr").remove()
-        document.outputSettings()
-            .syntax(org.jsoup.nodes.Document.OutputSettings.Syntax.xml)
-            .escapeMode(Entities.EscapeMode.xhtml)
-            .charset(Charsets.UTF_8)
-        return document.outerHtml()
     }
 
     fun renderLongImage(

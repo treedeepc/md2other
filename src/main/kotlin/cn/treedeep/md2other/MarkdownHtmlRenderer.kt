@@ -28,7 +28,13 @@ class MarkdownHtmlRenderer {
     fun render(markdown: String): String = render(markdown, includeBookmarks = false)
 
     fun render(markdown: String, includeBookmarks: Boolean): String {
-        val body = renderer.render(parser.parse(markdown))
+        val protectedMarkdown = protectExplicitHorizontalRules(markdown)
+        val markdownDocument = parser.parse(protectedMarkdown.content)
+        var body = renderer.render(markdownDocument)
+        protectedMarkdown.explicitRules.forEach { (token, html) ->
+            body = body.replace("<p>$token</p>", html)
+            body = body.replace(token, html)
+        }
         val printable = normalizePrintableHtml(body, includeBookmarks)
         return """
             <!DOCTYPE html>
@@ -100,6 +106,35 @@ class MarkdownHtmlRenderer {
         return bookmarks.outerHtml()
     }
 
+    private fun protectExplicitHorizontalRules(markdown: String): ProtectedMarkdown {
+        val explicitRules = linkedMapOf<String, String>()
+        var fence: String? = null
+        val lines = markdown.lineSequence().mapIndexed { index, line ->
+            val trimmed = line.trim()
+            val candidateFence = when {
+                trimmed.startsWith("```") -> "```"
+                trimmed.startsWith("~~~") -> "~~~"
+                else -> null
+            }
+            if (fence != null) {
+                if (candidateFence == fence) fence = null
+                return@mapIndexed line
+            }
+            if (candidateFence != null) {
+                fence = candidateFence
+                return@mapIndexed line
+            }
+            if (EXPLICIT_HR.matches(line)) {
+                val token = "MD2OTHER_EXPLICIT_HR_$index"
+                explicitRules[token] = """<hr class="explicit-hr"/>"""
+                token
+            } else {
+                line
+            }
+        }.toList()
+        return ProtectedMarkdown(lines.joinToString("\n"), explicitRules)
+    }
+
     private fun appendBookmark(parent: Element, node: BookmarkNode) {
         val bookmark = parent.appendElement("bookmark")
             .attr("name", node.name)
@@ -108,6 +143,11 @@ class MarkdownHtmlRenderer {
     }
 
     private data class PrintableHtml(val content: String, val outline: String)
+
+    private data class ProtectedMarkdown(
+        val content: String,
+        val explicitRules: Map<String, String>,
+    )
 
     private data class BookmarkNode(
         val name: String,
@@ -119,4 +159,8 @@ class MarkdownHtmlRenderer {
         checkNotNull(javaClass.getResource("/pdf/pdf.css")) {
             "Missing /pdf/pdf.css"
         }.readText()
+
+    private companion object {
+        val EXPLICIT_HR = Regex("""^\s*<hr(?:\s+[^<>]*)?/?>\s*$""", RegexOption.IGNORE_CASE)
+    }
 }

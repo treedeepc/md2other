@@ -18,6 +18,10 @@ class PdfRendererTest {
 
             ## 按钮值
 
+            ---
+
+            <hr class="custom">
+
             | Value | 业务含义 |
             | --- | --- |
             | 0x01 | 按下 |

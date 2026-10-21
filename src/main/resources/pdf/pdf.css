@@ -111,6 +111,17 @@ blockquote {
   padding: 6pt 10pt;
 }
 
+hr {
+  background: #d8dee4;
+  border: 0;
+  height: 1pt;
+  margin: 18pt 0;
+}
+
+hr.explicit-hr {
+  background: #b8c2cc;
+}
+
 table {
   border-collapse: collapse;
   table-layout: auto;

@@ -1,8 +1,10 @@
 package cn.treedeep.md2other
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.jsoup.Jsoup
 
 class MarkdownHtmlRendererTest {
     private val renderer = MarkdownHtmlRenderer()
@@ -93,5 +95,26 @@ class MarkdownHtmlRendererTest {
 
         assertFalse(html.contains("code-type\">MAX_SIZE"))
         assertTrue(html.contains("code-type\">User"))
+    }
+
+    @Test
+    fun `preserves and styles Markdown and explicit horizontal rules`() {
+        val html = renderer.render(
+            """
+            # 第一节
+
+            ---
+
+            <hr class="custom">
+
+            # 第二节
+            """.trimIndent(),
+        )
+        val document = Jsoup.parse(html)
+
+        assertEquals(2, document.select("hr").size)
+        assertEquals(1, document.select("hr.explicit-hr").size)
+        assertTrue(document.text().contains("第一节"))
+        assertTrue(document.text().contains("第二节"))
     }
 }
