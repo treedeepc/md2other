@@ -41,7 +41,7 @@ class PngRendererTest {
         }
         val html = MarkdownHtmlRenderer().render(markdown)
         val outputDirectory = Files.createTempDirectory("md2other-pages-")
-        val target = outputDirectory.resolve("sample.png")
+        val target = outputDirectory.resolve("sample.PNG")
 
         val files = PngRenderer().render(html, target, splitPages = true, dpi = 150f)
 

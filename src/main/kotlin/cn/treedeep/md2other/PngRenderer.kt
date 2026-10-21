@@ -95,7 +95,12 @@ class PngRenderer {
     private fun renderPageDirectory(html: String, target: Path, dpi: Float): List<Path> {
         val parent = checkNotNull(target.parent) { "Target PNG has no parent: $target" }
         Files.createDirectories(parent)
-        val baseName = target.fileName.toString().removeSuffix(".png")
+        val fileName = target.fileName.toString()
+        val baseName = if (fileName.endsWith(".png", ignoreCase = true)) {
+            fileName.dropLast(4)
+        } else {
+            fileName
+        }
         val finalDirectory = uniqueDirectory(parent, "$baseName-png")
         val temporaryDirectory = Files.createTempDirectory(parent, ".$baseName-png.")
         try {
