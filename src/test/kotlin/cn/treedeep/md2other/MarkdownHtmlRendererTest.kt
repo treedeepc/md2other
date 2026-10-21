@@ -79,4 +79,19 @@ class MarkdownHtmlRendererTest {
         assertTrue(html.contains("code-key\">\"name\""))
         assertTrue(html.contains("code-keyword\">gradlew"))
     }
+
+    @Test
+    fun `does not treat uppercase constants as types`() {
+        val html = renderer.render(
+            """
+            ```kotlin
+            val MAX_SIZE = 10
+            val user: User? = null
+            ```
+            """.trimIndent(),
+        )
+
+        assertFalse(html.contains("code-type\">MAX_SIZE"))
+        assertTrue(html.contains("code-type\">User"))
+    }
 }

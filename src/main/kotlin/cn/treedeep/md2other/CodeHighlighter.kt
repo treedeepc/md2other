@@ -76,7 +76,8 @@ internal class CodeHighlighter {
                         source.indexOfFirstNonWhitespace(end).let {
                             it < source.length && source[it] == '('
                         } -> "code-function"
-                        word.first().isUpperCase() -> "code-type"
+                        word.first().isUpperCase() &&
+                            word.drop(1).any(Char::isLowerCase) -> "code-type"
                         else -> null
                     }
                     if (css == null) {
