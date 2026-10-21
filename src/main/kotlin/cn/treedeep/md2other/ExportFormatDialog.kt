@@ -2,6 +2,8 @@ package cn.treedeep.md2other
 
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogWrapper
+import com.intellij.util.ui.JBUI
+import java.awt.Dimension
 import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
 import java.awt.Insets
@@ -94,6 +96,15 @@ internal class ExportFormatDialog(
         )
 
         formatChooser.addActionListener { updateOptions() }
+        navigation.text = Md2OtherBundle.message("dialog.navigation.pdf")
+        explanation.text = Md2OtherBundle.message("dialog.png.explanation")
+        val preferredSize = content.preferredSize
+        val maximumLayoutSize = Dimension(
+            maxOf(preferredSize.width, JBUI.scale(680)),
+            preferredSize.height,
+        )
+        content.preferredSize = maximumLayoutSize
+        content.minimumSize = maximumLayoutSize
         updateOptions()
         return content
     }
