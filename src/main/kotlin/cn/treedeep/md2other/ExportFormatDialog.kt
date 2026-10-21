@@ -25,9 +25,20 @@ internal data class ExportOptions(
     val splitPages: Boolean,
     val dpi: Int,
     val includeNavigation: Boolean,
-)
+) {
+    companion object {
+        val DEFAULT = ExportOptions(
+            format = ExportFormat.PDF,
+            splitPages = false,
+            dpi = 150,
+            includeNavigation = true,
+        )
+    }
+}
 
-internal class ExportFormatDialog : DialogWrapper(true) {
+internal class ExportFormatDialog(
+    private val initialOptions: ExportOptions,
+) : DialogWrapper(true) {
     private val formatChooser = ComboBox(arrayOf("PDF", "PNG", "Word"))
     private val singleImage = JCheckBox("Merge all pages into one PNG", true)
     private val dpiChooser = ComboBox(arrayOf("72", "96", "150", "200", "300"))
@@ -37,7 +48,10 @@ internal class ExportFormatDialog : DialogWrapper(true) {
         title = "Export to X"
         setOKButtonText("Continue")
         isResizable = false
-        dpiChooser.selectedItem = "150"
+        formatChooser.selectedIndex = initialOptions.format.ordinal
+        singleImage.isSelected = !initialOptions.splitPages
+        dpiChooser.selectedItem = initialOptions.dpi.toString()
+        navigation.isSelected = initialOptions.includeNavigation
         init()
     }
 

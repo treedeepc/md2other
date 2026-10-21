@@ -16,6 +16,7 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.application.ReadAction
+import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import java.awt.Desktop
@@ -27,7 +28,8 @@ import java.nio.file.StandardCopyOption
 @Service(Service.Level.PROJECT)
 class MarkdownExportService(private val project: Project) {
     fun export(file: VirtualFile) {
-        val options = ExportFormatDialog().choose() ?: return
+        val options = ExportFormatDialog(loadOptions()).choose() ?: return
+        saveOptions(options)
         val format = options.format
         val target = chooseTarget(file, format, options.splitPages) ?: return
         ProgressManager.getInstance().run(object : Task.Backgroundable(
@@ -181,8 +183,41 @@ class MarkdownExportService(private val project: Project) {
     }
 
     companion object {
+        private const val FORMAT_KEY = "Md2Other.export.format"
+        private const val SPLIT_PAGES_KEY = "Md2Other.export.splitPages"
+        private const val DPI_KEY = "Md2Other.export.dpi"
+        private const val NAVIGATION_KEY = "Md2Other.export.navigation"
+
         fun getInstance(project: Project): MarkdownExportService =
             project.service()
+    }
+
+    private fun loadOptions(): ExportOptions {
+        val properties = PropertiesComponent.getInstance(project)
+        val format = properties.getValue(FORMAT_KEY)
+            ?.let { value -> ExportFormat.entries.find { it.name == value } }
+            ?: ExportOptions.DEFAULT.format
+        return ExportOptions(
+            format = format,
+            splitPages = properties.getBoolean(
+                SPLIT_PAGES_KEY,
+                ExportOptions.DEFAULT.splitPages,
+            ),
+            dpi = properties.getInt(DPI_KEY, ExportOptions.DEFAULT.dpi),
+            includeNavigation = properties.getBoolean(
+                NAVIGATION_KEY,
+                ExportOptions.DEFAULT.includeNavigation,
+            ),
+        )
+    }
+
+    private fun saveOptions(options: ExportOptions) {
+        PropertiesComponent.getInstance(project).apply {
+            setValue(FORMAT_KEY, options.format.name)
+            setValue(SPLIT_PAGES_KEY, options.splitPages)
+            setValue(DPI_KEY, options.dpi.toString())
+            setValue(NAVIGATION_KEY, options.includeNavigation)
+        }
     }
 }
 
