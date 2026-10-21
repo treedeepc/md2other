@@ -28,9 +28,7 @@
 
     <actions>
         <action id="Md2Other.Export"
-                class="cn.treedeep.md2other.ExportAction"
-                text="action.exportMarkdown.text"
-                description="action.exportMarkdown.description">
+                class="cn.treedeep.md2other.ExportAction">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <add-to-group group-id="Markdown.PreviewGroup" anchor="last"/>
