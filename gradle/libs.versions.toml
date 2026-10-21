@@ -1,5 +1,15 @@
 [versions]
 junit = "4.13.2"
+flexmark = "0.64.8"
+jsoup = "1.23.2"
+openhtmltopdf = "1.0.10"
 
 [libraries]
 junit = { module = "junit:junit", version.ref = "junit" }
+flexmark = { module = "com.vladsch.flexmark:flexmark", version.ref = "flexmark" }
+flexmark-autolink = { module = "com.vladsch.flexmark:flexmark-ext-autolink", version.ref = "flexmark" }
+flexmark-strikethrough = { module = "com.vladsch.flexmark:flexmark-ext-gfm-strikethrough", version.ref = "flexmark" }
+flexmark-tables = { module = "com.vladsch.flexmark:flexmark-ext-tables", version.ref = "flexmark" }
+flexmark-tasklist = { module = "com.vladsch.flexmark:flexmark-ext-gfm-tasklist", version.ref = "flexmark" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+openhtmltopdf-pdfbox = { module = "com.openhtmltopdf:openhtmltopdf-pdfbox", version.ref = "openhtmltopdf" }
