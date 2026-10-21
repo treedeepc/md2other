@@ -34,6 +34,20 @@ class ImageResolverTest {
         }
     }
 
+    @Test
+    fun `decodes a percent-encoded relative image path`() {
+        val directory = Files.createTempDirectory("md2other-encoded")
+        Files.write(directory.resolve("按钮 图.png"), ONE_PIXEL_PNG)
+        val html = """
+            <html><body><img src="%E6%8C%89%E9%92%AE%20%E5%9B%BE.png"/></body></html>
+        """.trimIndent()
+
+        ImageResolver().resolve(html, directory).use { result ->
+            assertTrue(result.warnings.isEmpty())
+            assertTrue(result.html.contains("file:"))
+        }
+    }
+
     companion object {
         val ONE_PIXEL_PNG: ByteArray = java.util.Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",

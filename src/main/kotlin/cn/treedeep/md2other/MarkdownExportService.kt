@@ -37,10 +37,12 @@ class MarkdownExportService(private val project: Project) {
                     indicator.text = "Reading Markdown"
                     val markdown = MarkdownDocumentReader.read(file)
                     val sourcePath = Paths.get(file.path)
+                    val sourceDirectory = sourcePath.parent ?: project.basePath?.let(Paths::get)
+                        ?: sourcePath
 
                     indicator.text = "Rendering HTML"
                     val rendered = MarkdownHtmlRenderer().render(markdown)
-                    ImageResolver().resolve(rendered, sourcePath.parent).use { images ->
+                    ImageResolver().resolve(rendered, sourceDirectory).use { images ->
                         indicator.text = "Writing PDF"
                         AtomicPdfWriter.write(target) { temporary ->
                             PdfRenderer().render(images.html, temporary)
@@ -143,7 +145,7 @@ internal object AtomicPdfWriter {
                 StandardCopyOption.REPLACE_EXISTING,
             )
         } finally {
-            Files.deleteIfExists(temporary)
+            runCatching { Files.deleteIfExists(temporary) }
         }
     }
 }

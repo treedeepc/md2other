@@ -5,12 +5,14 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Entities
 import java.net.URI
+import java.net.URLDecoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.nio.charset.StandardCharsets
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
@@ -23,7 +25,9 @@ data class ImageResolution(
     private val temporaryFiles: List<Path> = emptyList(),
 ) : AutoCloseable {
     override fun close() {
-        temporaryFiles.forEach { Files.deleteIfExists(it) }
+        temporaryFiles.forEach { temporary ->
+            runCatching { Files.deleteIfExists(temporary) }
+        }
     }
 }
 
@@ -159,7 +163,13 @@ class ImageResolver(
         val path = if (source.startsWith("file:")) {
             Paths.get(URI(source))
         } else {
-            val candidate = Paths.get(source)
+            val decoded = runCatching {
+                URLDecoder.decode(
+                    source.substringBefore('?').replace("+", "%2B"),
+                    StandardCharsets.UTF_8,
+                )
+            }.getOrDefault(source)
+            val candidate = Paths.get(decoded)
             if (candidate.isAbsolute) candidate else baseDir.resolve(candidate).normalize()
         }
         if (!Files.isRegularFile(path)) {
