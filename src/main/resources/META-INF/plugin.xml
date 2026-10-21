@@ -26,7 +26,7 @@
     <actions>
         <action id="Md2Other.Export"
                 class="cn.treedeep.md2other.ExportAction"
-                text="Export to X"
+                text="Export Markdown…"
                 description="Choose a format and export the current Markdown file">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>

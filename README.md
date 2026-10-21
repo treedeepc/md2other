@@ -4,9 +4,9 @@ Export Markdown files from IntelliJ IDEA to offline PDF, PNG, or Word.
 
 ## Features
 
-- Right-click a Markdown file in the Project view and choose **Export to X**.
-- Right-click inside a Markdown editor and choose **Export to X**.
-- Right-click inside the Markdown preview and choose **Export to X**.
+- Right-click a Markdown file in the Project view and choose **Export Markdown…**.
+- Right-click inside a Markdown editor and choose **Export Markdown…**.
+- Right-click inside the Markdown preview and choose **Export Markdown…**.
 - Choose PDF for print, PNG for images, or Word for an editable `.docx`.
 - Word exports include an automatic table-of-contents field and heading
   navigation; PDF exports include nested heading bookmarks.
@@ -25,7 +25,7 @@ Export Markdown files from IntelliJ IDEA to offline PDF, PNG, or Word.
 
 1. Open or select a `.md` or `.markdown` file.
 2. Right-click in the Project view, editor, or Markdown preview.
-3. Choose **Export to X**.
+3. Choose **Export Markdown…**.
 4. Select **PDF**, **PNG**, or **Word**, then choose the target path.
 
 **Table of contents / bookmarks** is enabled by default for PDF and Word.
