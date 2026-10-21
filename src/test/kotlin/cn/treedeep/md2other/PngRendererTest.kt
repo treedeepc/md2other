@@ -56,6 +56,24 @@ class PngRendererTest {
         }
     }
 
+    @Test
+    fun `rejects a long image before allocating beyond the height limit`() {
+        val markdown = buildString {
+            repeat(20) { index ->
+                appendLine("第 ${index + 1} 段内容。")
+                appendLine()
+            }
+        }
+        val html = MarkdownHtmlRenderer().render(markdown)
+        val target = Files.createTempFile("md2other-too-tall-", ".png")
+        val error = runCatching {
+            PngRenderer().renderLongImage(html, target, dpi = 150f, maxHeightPixels = 100)
+        }.exceptionOrNull()
+
+        assertTrue(error?.message?.contains("Use Export Pages to PNG") == true)
+        assertTrue(Files.size(target) == 0L)
+    }
+
     private fun pngHeader(file: java.nio.file.Path): String =
         Files.readAllBytes(file).copyOfRange(1, 4).toString(Charsets.US_ASCII)
 

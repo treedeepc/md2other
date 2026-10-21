@@ -2,6 +2,8 @@ package cn.treedeep.md2other
 
 import com.openhtmltopdf.extend.FSSupplier
 import com.openhtmltopdf.java2d.api.BufferedImagePageProcessor
+import com.openhtmltopdf.java2d.api.FSPage
+import com.openhtmltopdf.java2d.api.FSPageProcessor
 import com.openhtmltopdf.java2d.api.Java2DRendererBuilder
 import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle
 import org.apache.pdfbox.pdmodel.PDDocument
@@ -13,6 +15,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import javax.imageio.ImageIO
+import kotlin.math.roundToInt
 
 class PngRenderer {
     fun render(
@@ -28,12 +31,17 @@ class PngRenderer {
             listOf(target)
         }
 
-    fun renderLongImage(html: String, target: Path, dpi: Float = 150f) {
+    fun renderLongImage(
+        html: String,
+        target: Path,
+        dpi: Float = 150f,
+        maxHeightPixels: Int = MAX_LONG_IMAGE_HEIGHT,
+    ) {
         val parent = checkNotNull(target.parent) { "Target PNG has no parent: $target" }
         Files.createDirectories(parent)
         val temporary = Files.createTempFile(parent, ".${target.fileName}.", ".tmp")
         try {
-            writeLongImage(html, temporary, dpi)
+            writeLongImage(html, temporary, dpi, maxHeightPixels)
             Files.move(
                 temporary,
                 target,
@@ -105,15 +113,15 @@ class PngRenderer {
         }
     }
 
-    private fun writeLongImage(html: String, target: Path, dpi: Float) {
-        val processor = BufferedImagePageProcessor(
-            BufferedImage.TYPE_INT_RGB,
-            dpi / JAVA2D_DOTS_PER_INCH,
+    private fun writeLongImage(html: String, target: Path, dpi: Float, maxHeightPixels: Int) {
+        val processor = HeightLimitedPageProcessor(
+            scale = dpi / JAVA2D_DOTS_PER_INCH,
+            maxHeightPixels = maxHeightPixels,
         )
         createJava2DBuilder(html)
             .toSinglePage(processor)
             .runPaged()
-        val image = processor.pageImages.singleOrNull()
+        val image = processor.pageImages().singleOrNull()
             ?: error("Expected one long PNG image")
         try {
             writePng(image, target)
@@ -170,6 +178,30 @@ class PngRenderer {
     }
 
     companion object {
+        private const val MAX_LONG_IMAGE_HEIGHT = 30_000
         private const val JAVA2D_DOTS_PER_INCH = 72.0
+    }
+
+    private class HeightLimitedPageProcessor(
+        private val scale: Double,
+        private val maxHeightPixels: Int,
+    ) : FSPageProcessor {
+        private val delegate = BufferedImagePageProcessor(BufferedImage.TYPE_INT_RGB, scale)
+
+        override fun createPage(zeroBasedPageNumber: Int, width: Int, height: Int): FSPage {
+            val imageWidth = (width * scale).roundToInt()
+            val imageHeight = (height * scale).roundToInt()
+            require(imageHeight <= maxHeightPixels) {
+                "Document is too large for one PNG (${imageWidth}x$imageHeight). " +
+                    "Use Export Pages to PNG or lower the DPI."
+            }
+            return delegate.createPage(zeroBasedPageNumber, width, height)
+        }
+
+        override fun finishPage(page: FSPage) {
+            delegate.finishPage(page)
+        }
+
+        fun pageImages(): List<BufferedImage> = delegate.pageImages
     }
 }
