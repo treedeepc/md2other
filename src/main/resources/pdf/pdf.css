@@ -52,7 +52,6 @@ pre {
   border-radius: 4pt;
   padding: 10pt 12pt;
   white-space: pre-wrap;
-  word-break: break-word;
   page-break-inside: avoid;
 }
 
@@ -111,5 +110,4 @@ a {
   border: 1pt solid #d4a72c;
   display: block;
   padding: 6pt 8pt;
-  word-break: break-all;
 }

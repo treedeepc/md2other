@@ -13,6 +13,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
 import java.awt.Desktop
@@ -34,8 +35,7 @@ class MarkdownExportService(private val project: Project) {
                 indicator.isIndeterminate = true
                 try {
                     indicator.text = "Reading Markdown"
-                    val document = FileDocumentManager.getInstance().getDocument(file)
-                    val markdown = document?.text ?: VfsUtilCore.loadText(file)
+                    val markdown = MarkdownDocumentReader.read(file)
                     val sourcePath = Paths.get(file.path)
 
                     indicator.text = "Rendering HTML"
@@ -119,6 +119,13 @@ class MarkdownExportService(private val project: Project) {
     companion object {
         fun getInstance(project: Project): MarkdownExportService =
             project.service()
+    }
+}
+
+internal object MarkdownDocumentReader {
+    fun read(file: VirtualFile): String = ReadAction.compute<String, RuntimeException> {
+        val document = FileDocumentManager.getInstance().getDocument(file)
+        document?.text ?: VfsUtilCore.loadText(file)
     }
 }
 

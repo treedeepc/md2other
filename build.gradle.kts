@@ -32,3 +32,11 @@ dependencies {
         // bundledPlugin("com.intellij.java")
     }
 }
+
+intellijPlatform {
+    pluginVerification {
+        ides {
+            current()
+        }
+    }
+}
