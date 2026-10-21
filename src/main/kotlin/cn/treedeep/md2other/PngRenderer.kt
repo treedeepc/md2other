@@ -88,7 +88,7 @@ class PngRenderer {
             writtenFiles.forEach { runCatching { Files.deleteIfExists(it) } }
             throw error
         } finally {
-            Files.deleteIfExists(temporaryPdf)
+            runCatching { Files.deleteIfExists(temporaryPdf) }
         }
     }
 
