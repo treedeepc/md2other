@@ -3,6 +3,7 @@ junit = "4.13.2"
 flexmark = "0.64.8"
 jsoup = "1.23.2"
 openhtmltopdf = "1.0.10"
+poi = "5.4.1"
 
 [libraries]
 junit = { module = "junit:junit", version.ref = "junit" }
@@ -13,3 +14,5 @@ flexmark-tables = { module = "com.vladsch.flexmark:flexmark-ext-tables", version
 flexmark-tasklist = { module = "com.vladsch.flexmark:flexmark-ext-gfm-tasklist", version.ref = "flexmark" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 openhtmltopdf-pdfbox = { module = "com.openhtmltopdf:openhtmltopdf-pdfbox", version.ref = "openhtmltopdf" }
+openhtmltopdf-java2d = { module = "com.openhtmltopdf:openhtmltopdf-java2d", version.ref = "openhtmltopdf" }
+poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }

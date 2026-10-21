@@ -19,6 +19,8 @@ dependencies {
     implementation(libs.flexmark.tasklist)
     implementation(libs.jsoup)
     implementation(libs.openhtmltopdf.pdfbox)
+    implementation(libs.openhtmltopdf.java2d)
+    implementation(libs.poi.ooxml)
 
     testImplementation(libs.junit)
 
