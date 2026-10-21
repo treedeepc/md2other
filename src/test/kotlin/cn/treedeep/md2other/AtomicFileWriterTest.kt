@@ -6,14 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
 
-class AtomicPdfWriterTest {
+class AtomicFileWriterTest {
     @Test
     fun `replaces target after producer succeeds and removes temp file`() {
         val directory = Files.createTempDirectory("md2other-write")
         val target = directory.resolve("result.pdf")
         Files.writeString(target, "old")
 
-        AtomicPdfWriter.write(target) { temporary ->
+        AtomicFileWriter.write(target) { temporary ->
             Files.writeString(temporary, "new")
         }
 
@@ -30,7 +30,7 @@ class AtomicPdfWriterTest {
         Files.writeString(target, "old")
 
         runCatching {
-            AtomicPdfWriter.write(target) { error("render failed") }
+            AtomicFileWriter.write(target) { error("render failed") }
         }
 
         assertEquals("old", Files.readString(target))

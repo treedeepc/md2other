@@ -8,7 +8,7 @@
     <vendor>treedeep</vendor>
 
     <description><![CDATA[
-        Export Markdown files from IntelliJ IDEA to offline, print-ready PDF.
+        Export Markdown files from IntelliJ IDEA to offline PDF, PNG, or Word.
         Supports project tree, editor, and Markdown preview context menus,
         GFM tables, code blocks, task lists, local images, network images,
         and bundled Chinese fonts.
@@ -24,10 +24,10 @@
     </extensions>
 
     <actions>
-        <action id="Md2Other.ExportPdf"
-                class="cn.treedeep.md2other.ExportPdfAction"
-                text="Export to PDF"
-                description="Export the current Markdown file to PDF">
+        <action id="Md2Other.Export"
+                class="cn.treedeep.md2other.ExportAction"
+                text="Export to X"
+                description="Choose a format and export the current Markdown file">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <add-to-group group-id="Markdown.PreviewGroup" anchor="last"/>

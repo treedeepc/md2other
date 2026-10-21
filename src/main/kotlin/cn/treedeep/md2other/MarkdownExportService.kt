@@ -6,6 +6,8 @@ import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.fileChooser.FileChooser
+import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.fileChooser.FileChooserFactory
 import com.intellij.openapi.fileChooser.FileSaverDescriptor
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -25,10 +27,12 @@ import java.nio.file.StandardCopyOption
 @Service(Service.Level.PROJECT)
 class MarkdownExportService(private val project: Project) {
     fun export(file: VirtualFile) {
-        val target = chooseTarget(file) ?: return
+        val options = ExportFormatDialog().choose() ?: return
+        val format = options.format
+        val target = chooseTarget(file, format, options.splitPages) ?: return
         ProgressManager.getInstance().run(object : Task.Backgroundable(
             project,
-            "Exporting Markdown to PDF",
+            "Exporting Markdown to ${format.label}",
             true,
         ) {
             override fun run(indicator: ProgressIndicator) {
@@ -41,13 +45,40 @@ class MarkdownExportService(private val project: Project) {
                         ?: sourcePath
 
                     indicator.text = "Rendering HTML"
-                    val rendered = MarkdownHtmlRenderer().render(markdown)
+                    val rendered = MarkdownHtmlRenderer().render(
+                        markdown,
+                        includeBookmarks = format == ExportFormat.PDF && options.includeNavigation,
+                    )
                     ImageResolver().resolve(rendered, sourceDirectory).use { images ->
-                        indicator.text = "Writing PDF"
-                        AtomicPdfWriter.write(target) { temporary ->
-                            PdfRenderer().render(images.html, temporary)
+                        indicator.text = "Writing ${format.label}"
+                        val renderWarnings = mutableListOf<String>()
+                        val targets = when (format) {
+                            ExportFormat.PDF -> {
+                                AtomicFileWriter.write(target) { temporary ->
+                                    PdfRenderer().render(images.html, temporary)
+                                }
+                                listOf(target)
+                            }
+
+                            ExportFormat.PNG -> PngRenderer().render(
+                                images.html,
+                                target,
+                                options.splitPages,
+                                options.dpi.toFloat(),
+                            )
+
+                            ExportFormat.DOCX -> {
+                                AtomicFileWriter.write(target) { temporary ->
+                                    renderWarnings += DocxRenderer().render(
+                                        images.html,
+                                        temporary,
+                                        includeContents = options.includeNavigation,
+                                    )
+                                }
+                                listOf(target)
+                            }
                         }
-                        notifySuccess(target, images.warnings)
+                        notifySuccess(format, targets, images.warnings + renderWarnings)
                     }
                 } catch (error: Exception) {
                     notifyFailure(target, error)
@@ -56,41 +87,72 @@ class MarkdownExportService(private val project: Project) {
         })
     }
 
-    private fun chooseTarget(file: VirtualFile): Path? {
+    private fun chooseTarget(
+        file: VirtualFile,
+        format: ExportFormat,
+        splitPages: Boolean,
+    ): Path? {
+        if (format == ExportFormat.PNG && splitPages) {
+            val descriptor = FileChooserDescriptor(
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+            ).withTitle("Choose PNG output directory")
+            val directory = FileChooser.chooseFile(descriptor, project, file.parent) ?: return null
+            return Paths.get(directory.path).resolve("${file.nameWithoutExtension}.png")
+        }
         val descriptor = FileSaverDescriptor(
-            "Export Markdown to PDF",
-            "Choose where to save the PDF",
-            "pdf",
+            "Export Markdown to ${format.label}",
+            "Choose where to save the ${format.label}",
+            format.extension,
         )
         val wrapper = FileChooserFactory.getInstance()
             .createSaveFileDialog(descriptor, project)
-            .save(file.parent, "${file.nameWithoutExtension}.pdf") ?: return null
+            .save(file.parent, "${file.nameWithoutExtension}.${format.extension}") ?: return null
         val selected = wrapper.file.toPath()
-        return if (selected.fileName.toString().endsWith(".pdf", ignoreCase = true)) {
+        return if (selected.fileName.toString().endsWith(".${format.extension}", ignoreCase = true)) {
             selected
         } else {
-            selected.resolveSibling("${selected.fileName}.pdf")
+            selected.resolveSibling("${selected.fileName}.${format.extension}")
         }
     }
 
-    private fun notifySuccess(target: Path, warnings: List<String>) {
+    private fun notifySuccess(
+        format: ExportFormat,
+        targets: List<Path>,
+        warnings: List<String>,
+    ) {
         ApplicationManager.getApplication().invokeLater {
-            val title = if (warnings.isEmpty()) {
-                "PDF exported"
+            val exported = if (format == ExportFormat.PNG && targets.size > 1) {
+                "${targets.size} PNG pages exported"
             } else {
-                "PDF exported with ${warnings.size} image warning(s)"
+                "${format.label} exported"
             }
-            val content = if (warnings.isEmpty()) {
-                target.toString()
+            val title = if (warnings.isEmpty()) {
+                exported
             } else {
-                warnings.joinToString("\n")
+                "$exported with ${warnings.size} image warning(s)"
+            }
+            val content = buildString {
+                if (format == ExportFormat.PNG && targets.size > 1) {
+                    append("${targets.size} PNG pages in ${targets.first().parent}")
+                } else {
+                    append(targets.single())
+                }
+                if (warnings.isNotEmpty()) {
+                    append("\n\n")
+                    append(warnings.joinToString("\n"))
+                }
             }
             val notification = NotificationGroupManager.getInstance()
                 .getNotificationGroup("Md2Other.Export")
                 .createNotification(title, content, NotificationType.INFORMATION)
             notification.addAction(
-                NotificationAction.createSimpleExpiring("Open PDF") {
-                    openPdf(target)
+                NotificationAction.createSimpleExpiring("Open ${format.label}") {
+                    openFile(targets.first())
                 },
             )
             notification.notify(project)
@@ -110,7 +172,7 @@ class MarkdownExportService(private val project: Project) {
         }
     }
 
-    private fun openPdf(target: Path) {
+    private fun openFile(target: Path) {
         if (Desktop.isDesktopSupported() &&
             Desktop.getDesktop().isSupported(Desktop.Action.OPEN)
         ) {
@@ -131,9 +193,9 @@ internal object MarkdownDocumentReader {
     }
 }
 
-internal object AtomicPdfWriter {
+internal object AtomicFileWriter {
     fun write(target: Path, produce: (Path) -> Unit) {
-        val parent = checkNotNull(target.parent) { "Target PDF has no parent: $target" }
+        val parent = checkNotNull(target.parent) { "Target file has no parent: $target" }
         Files.createDirectories(parent)
         val temporary = Files.createTempFile(parent, ".${target.fileName}.", ".tmp")
         try {
