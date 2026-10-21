@@ -20,14 +20,27 @@
     <!-- Product and plugin compatibility requirements.
          Read more: https://plugins.jetbrains.com/docs/intellij/plugin-compatibility.html -->
     <depends>com.intellij.modules.platform</depends>
+    <depends>org.intellij.plugins.markdown</depends>
 
     <resource-bundle>messages.MyMessageBundle</resource-bundle>
 
     <!-- Extensions defined by the plugin.
          Read more: https://plugins.jetbrains.com/docs/intellij/plugin-extension-points.html -->
     <extensions defaultExtensionNs="com.intellij">
+        <notificationGroup id="Md2Other.Export" displayType="BALLOON"/>
         <toolWindow id="MyToolWindow" factoryClass="cn.treedeep.MyToolWindowFactory"
                     icon="AllIcons.Toolwindows.ToolWindowPalette"/>
     </extensions>
+
+    <actions>
+        <action id="Md2Other.ExportPdf"
+                class="cn.treedeep.md2other.ExportPdfAction"
+                text="Export to PDF"
+                description="Export the current Markdown file to PDF">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="Markdown.PreviewGroup" anchor="last"/>
+        </action>
+    </actions>
 
 </idea-plugin>
