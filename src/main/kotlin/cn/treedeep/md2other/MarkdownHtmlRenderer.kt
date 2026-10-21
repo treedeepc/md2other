@@ -12,6 +12,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.Entities
 
 class MarkdownHtmlRenderer {
+    private val codeHighlighter = CodeHighlighter()
     private val extensions = listOf(
         AutolinkExtension.create(),
         StrikethroughExtension.create(),
@@ -24,9 +25,11 @@ class MarkdownHtmlRenderer {
         .extensions(extensions)
         .build()
 
-    fun render(markdown: String): String {
+    fun render(markdown: String): String = render(markdown, includeBookmarks = false)
+
+    fun render(markdown: String, includeBookmarks: Boolean): String {
         val body = renderer.render(parser.parse(markdown))
-        val printableBody = normalizePrintableHtml(body)
+        val printable = normalizePrintableHtml(body, includeBookmarks)
         return """
             <!DOCTYPE html>
             <html xmlns="http://www.w3.org/1999/xhtml">
@@ -34,20 +37,33 @@ class MarkdownHtmlRenderer {
               <meta charset="UTF-8"/>
               <style>${loadCss()}</style>
             </head>
-            <body><article class="markdown-body">$printableBody</article></body>
+            <body>
+              <article class="markdown-body">${printable.content}</article>
+              ${printable.outline}
+            </body>
             </html>
         """.trimIndent()
     }
 
-    private fun normalizePrintableHtml(body: String): String {
+    private fun normalizePrintableHtml(body: String, includeBookmarks: Boolean): PrintableHtml {
         val document = Jsoup.parseBodyFragment(body)
+        val outline = if (includeBookmarks) addBookmarks(document) else ""
         document.select("input[type=checkbox]").forEach { input ->
-            val marker = if (input.hasAttr("checked")) "☑" else "☐"
-            input.replaceWith(
-                Element("span")
-                    .addClass("task-marker")
-                    .text(marker),
-            )
+            val checked = input.hasAttr("checked")
+            val marker = Element("span")
+                .addClass("task-marker")
+                .addClass(if (checked) "task-marker-checked" else "task-marker-unchecked")
+            if (checked) {
+                marker.text("✓")
+            }
+            input.replaceWith(marker)
+        }
+        document.select("pre > code").forEach { block ->
+            val language = block.classNames()
+                .firstOrNull { it.startsWith("language-") }
+                ?.removePrefix("language-")
+                ?: return@forEach
+            block.html(codeHighlighter.highlight(block.wholeText(), language))
         }
         document.select("table tbody tr").forEachIndexed { index, row ->
             if (index % 2 == 1) {
@@ -58,8 +74,46 @@ class MarkdownHtmlRenderer {
             .syntax(Document.OutputSettings.Syntax.xml)
             .escapeMode(Entities.EscapeMode.xhtml)
             .charset(Charsets.UTF_8)
-        return document.body().html()
+        return PrintableHtml(document.body().html(), outline)
     }
+
+    private fun addBookmarks(document: Document): String {
+        val headings = document.select("h1, h2, h3, h4, h5, h6")
+        if (headings.isEmpty()) return ""
+
+        val roots = mutableListOf<BookmarkNode>()
+        val stack = mutableListOf<BookmarkNode>()
+        headings.forEachIndexed { index, heading ->
+            val level = heading.tagName().removePrefix("h").toInt()
+            val id = "md2other-heading-${index + 1}"
+            val href = "#$id"
+            heading.attr("id", id)
+            val node = BookmarkNode(heading.text().ifBlank { "Heading ${index + 1}" }, href)
+
+            while (stack.size >= level) stack.removeLast()
+            if (stack.isEmpty()) roots += node else stack.last().children += node
+            stack += node
+        }
+
+        val bookmarks = Element("bookmarks")
+        roots.forEach { appendBookmark(bookmarks, it) }
+        return bookmarks.outerHtml()
+    }
+
+    private fun appendBookmark(parent: Element, node: BookmarkNode) {
+        val bookmark = parent.appendElement("bookmark")
+            .attr("name", node.name)
+            .attr("href", node.href)
+        node.children.forEach { appendBookmark(bookmark, it) }
+    }
+
+    private data class PrintableHtml(val content: String, val outline: String)
+
+    private data class BookmarkNode(
+        val name: String,
+        val href: String,
+        val children: MutableList<BookmarkNode> = mutableListOf(),
+    )
 
     private fun loadCss(): String =
         checkNotNull(javaClass.getResource("/pdf/pdf.css")) {

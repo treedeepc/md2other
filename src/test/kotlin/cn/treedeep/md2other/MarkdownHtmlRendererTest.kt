@@ -27,7 +27,8 @@ class MarkdownHtmlRendererTest {
         assertTrue(html.contains("<h2>按钮值</h2>"))
         assertTrue(html.contains("<table>"))
         assertTrue(html.contains("table-cell-alt"))
-        assertTrue(html.contains("☑"))
+        assertTrue(html.contains("task-marker-checked"))
+        assertTrue(html.contains("✓"))
         assertTrue(html.contains("&lt;script&gt;"))
         assertFalse(html.contains("<script>"))
         assertTrue(html.contains("font-family: \"Md2Other Sans\""))
@@ -37,8 +38,45 @@ class MarkdownHtmlRendererTest {
     fun `renders task boxes without form controls`() {
         val html = renderer.render("- [ ] 未完成\n- [x] 已完成")
 
-        assertTrue(html.contains("☐"))
-        assertTrue(html.contains("☑"))
+        assertTrue(html.contains("task-marker-unchecked"))
+        assertTrue(html.contains("task-marker-checked"))
         assertFalse(html.contains("<input"))
+    }
+
+    @Test
+    fun `highlights fenced code by language`() {
+        val html = renderer.render(
+            """
+            ```kotlin
+            fun main() {
+                val name = "demo" // comment
+            }
+            ```
+            """.trimIndent(),
+        )
+
+        assertTrue(html.contains("code-keyword\">fun"))
+        assertTrue(html.contains("code-keyword\">val"))
+        assertTrue(html.contains("code-string\">\"demo\""))
+        assertTrue(html.contains("code-comment\">// comment"))
+        assertTrue(html.contains("code-function\">main"))
+    }
+
+    @Test
+    fun `highlights JSON keys and shell commands`() {
+        val html = renderer.render(
+            """
+            ```json
+            {"name": "Md2Other"}
+            ```
+
+            ```bash
+            ./gradlew check
+            ```
+            """.trimIndent(),
+        )
+
+        assertTrue(html.contains("code-key\">\"name\""))
+        assertTrue(html.contains("code-keyword\">gradlew"))
     }
 }
