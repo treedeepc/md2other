@@ -1,6 +1,6 @@
 <!-- Keep a Changelog guide -> https://keepachangelog.com -->
 
-# Md2other Changelog
+# Markdown Export Changelog
 
 ## [1.0.0] - 2026-10-21
 

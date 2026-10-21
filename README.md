@@ -1,4 +1,4 @@
-# Md2Other
+# Markdown Export
 
 Export Markdown files from IntelliJ IDEA to offline PDF, PNG, or Word.
 
