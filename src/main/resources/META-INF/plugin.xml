@@ -1,17 +1,18 @@
 <!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
-<idea-plugin>
+<idea-plugin url="https://www.treedeep.cn">
     <!-- Unique identifier of the plugin. It should be FQN. It cannot be changed between the plugin versions. -->
     <id>cn.treedeep.md2other</id>
 
     <name>Markdown Export</name>
 
-    <vendor>treedeep</vendor>
+    <vendor url="https://www.treedeep.cn">treedeep</vendor>
 
     <description><![CDATA[
         Export Markdown files from IntelliJ IDEA to offline PDF, PNG, or Word.
         Supports project tree, editor, and Markdown preview context menus,
         GFM tables, code blocks, task lists, local images, network images,
-        and bundled Chinese fonts.
+        and bundled Chinese fonts.<br/>
+        Official website: <a href="https://www.treedeep.cn">www.treedeep.cn</a>
     ]]></description>
 
     <!-- Product and plugin compatibility requirements.

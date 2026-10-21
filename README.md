@@ -2,6 +2,8 @@
 
 Export Markdown files from IntelliJ IDEA to offline PDF, PNG, or Word.
 
+Official website: [www.treedeep.cn](https://www.treedeep.cn)
+
 ## Features
 
 - Right-click a Markdown file in the Project view and choose **Export Markdown…**.
