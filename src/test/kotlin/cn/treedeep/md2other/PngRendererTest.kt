@@ -86,6 +86,39 @@ class PngRendererTest {
         assertEquals(outputDirectory.resolve("sample-png-2"), files.first().parent)
     }
 
+    @Test
+    fun `honors supported long image DPI values`() {
+        val html = MarkdownHtmlRenderer().render("# DPI\n\n正文")
+        listOf(
+            72 to 590..600,
+            200 to 1645..1660,
+            300 to 2470..2490,
+        ).forEach { (dpi, expectedWidth) ->
+            val target = Files.createTempFile("md2other-dpi-$dpi-", ".png")
+            PngRenderer().render(html, target, splitPages = false, dpi = dpi.toFloat())
+            ImageIO.read(target.toFile()).useImage { image ->
+                assertTrue("$dpi DPI width was ${image.width}", image.width in expectedWidth)
+            }
+        }
+    }
+
+    @Test
+    fun `page export leaves only PNG files in the output directory`() {
+        val html = MarkdownHtmlRenderer().render("# 分页\n\n正文")
+        val outputDirectory = Files.createTempDirectory("md2other-pages-clean-")
+        val files = PngRenderer().render(
+            html,
+            outputDirectory.resolve("clean.png"),
+            splitPages = true,
+            dpi = 150f,
+        )
+
+        assertEquals(files.size, Files.list(files.first().parent).use { paths ->
+            paths.count().toInt()
+        })
+        assertTrue(files.all { it.fileName.toString().endsWith(".png") })
+    }
+
     private fun pngHeader(file: java.nio.file.Path): String =
         Files.readAllBytes(file).copyOfRange(1, 4).toString(Charsets.US_ASCII)
 

@@ -79,4 +79,29 @@ class DocxRendererTest {
             assertTrue(document.paragraphs.first().text.contains("目录"))
         }
     }
+
+    @Test
+    fun `embeds SVG images in Word documents`() {
+        val directory = Files.createTempDirectory("md2other-docx-svg")
+        Files.writeString(
+            directory.resolve("icon.svg"),
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+              <rect width="40" height="40" fill="#087CFA"/>
+            </svg>
+            """.trimIndent(),
+        )
+        val target = directory.resolve("document.docx")
+        val html = MarkdownHtmlRenderer().render("![图标](icon.svg)")
+
+        ImageResolver().resolve(html, directory).use { images ->
+            val warnings = DocxRenderer().render(images.html, target)
+            assertTrue(warnings.isEmpty())
+        }
+
+        XWPFDocument(Files.newInputStream(target)).use { document ->
+            assertEquals(1, document.allPictures.size)
+            assertEquals("svg", document.allPictures.single().suggestFileExtension())
+        }
+    }
 }
