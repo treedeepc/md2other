@@ -16,6 +16,7 @@ class MarkdownHtmlRendererTest {
             | Value | 业务含义 |
             | --- | --- |
             | 0x01 | 按下 |
+            | 0x02 | 松开 |
 
             - [x] 已完成
 
@@ -25,6 +26,7 @@ class MarkdownHtmlRendererTest {
 
         assertTrue(html.contains("<h2>按钮值</h2>"))
         assertTrue(html.contains("<table>"))
+        assertTrue(html.contains("table-cell-alt"))
         assertTrue(html.contains("☑"))
         assertTrue(html.contains("&lt;script&gt;"))
         assertFalse(html.contains("<script>"))

@@ -49,6 +49,11 @@ class MarkdownHtmlRenderer {
                     .text(marker),
             )
         }
+        document.select("table tbody tr").forEachIndexed { index, row ->
+            if (index % 2 == 1) {
+                row.select("td").addClass("table-cell-alt")
+            }
+        }
         document.outputSettings()
             .syntax(Document.OutputSettings.Syntax.xml)
             .escapeMode(Entities.EscapeMode.xhtml)

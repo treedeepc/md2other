@@ -13,7 +13,7 @@ html, body {
 body {
   font-family: "Md2Other Sans", sans-serif;
   font-size: 10.5pt;
-  line-height: 1.65;
+  line-height: 1.35;
 }
 
 .markdown-body > :first-child {
@@ -62,9 +62,10 @@ pre, code {
 
 code {
   background: #f3f4f6;
-  border-radius: 3pt;
-  padding: 1pt 3pt;
-  font-size: 9pt;
+  border-radius: 2pt;
+  padding: 0 2pt;
+  font-size: 8.6pt;
+  line-height: 1;
 }
 
 pre {
@@ -79,6 +80,8 @@ pre {
 pre code {
   background: transparent;
   padding: 0;
+  font-size: 9pt;
+  line-height: 1.5;
 }
 
 blockquote {
@@ -110,6 +113,10 @@ th, td {
 
 th {
   background: #f6f8fa;
+}
+
+.table-cell-alt {
+  background: #f3f6f9;
 }
 
 img {
