@@ -74,6 +74,18 @@ class PngRendererTest {
         assertTrue(Files.size(target) == 0L)
     }
 
+    @Test
+    fun `uses a numbered directory when the page output already exists`() {
+        val html = MarkdownHtmlRenderer().render("# 分页 PNG\n\n正文")
+        val outputDirectory = Files.createTempDirectory("md2other-pages-existing-")
+        val target = outputDirectory.resolve("sample.png")
+        Files.createDirectories(outputDirectory.resolve("sample-png"))
+
+        val files = PngRenderer().render(html, target, splitPages = true, dpi = 150f)
+
+        assertEquals(outputDirectory.resolve("sample-png-2"), files.first().parent)
+    }
+
     private fun pngHeader(file: java.nio.file.Path): String =
         Files.readAllBytes(file).copyOfRange(1, 4).toString(Charsets.US_ASCII)
 
