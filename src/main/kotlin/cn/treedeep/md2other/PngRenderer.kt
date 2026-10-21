@@ -1,0 +1,175 @@
+package cn.treedeep.md2other
+
+import com.openhtmltopdf.extend.FSSupplier
+import com.openhtmltopdf.java2d.api.BufferedImagePageProcessor
+import com.openhtmltopdf.java2d.api.Java2DRendererBuilder
+import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle
+import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.rendering.ImageType
+import org.apache.pdfbox.rendering.PDFRenderer
+import java.awt.image.BufferedImage
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import javax.imageio.ImageIO
+
+class PngRenderer {
+    fun render(
+        html: String,
+        target: Path,
+        splitPages: Boolean,
+        dpi: Float,
+    ): List<Path> =
+        if (splitPages) {
+            renderPageDirectory(html, target, dpi)
+        } else {
+            renderLongImage(html, target, dpi)
+            listOf(target)
+        }
+
+    fun renderLongImage(html: String, target: Path, dpi: Float = 150f) {
+        val parent = checkNotNull(target.parent) { "Target PNG has no parent: $target" }
+        Files.createDirectories(parent)
+        val temporary = Files.createTempFile(parent, ".${target.fileName}.", ".tmp")
+        try {
+            writeLongImage(html, temporary, dpi)
+            Files.move(
+                temporary,
+                target,
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        } finally {
+            runCatching { Files.deleteIfExists(temporary) }
+        }
+    }
+
+    fun renderPages(
+        html: String,
+        outputDirectory: Path,
+        baseName: String,
+        dpi: Float = 150f,
+    ): List<Path> {
+        Files.createDirectories(outputDirectory)
+        val temporaryPdf = Files.createTempFile(outputDirectory, ".$baseName.", ".pdf")
+        val writtenFiles = mutableListOf<Path>()
+        try {
+            PdfRenderer().render(html, temporaryPdf)
+            PDDocument.load(temporaryPdf.toFile()).use { document ->
+                val pdfRenderer = PDFRenderer(document)
+                repeat(document.numberOfPages) { index ->
+                    val target = outputDirectory.resolve(
+                        "%s-%02d.png".format(baseName, index + 1),
+                    )
+                    val image = pdfRenderer.renderImageWithDPI(
+                        index,
+                        dpi,
+                        ImageType.RGB,
+                    )
+                    try {
+                        writePng(image, target)
+                        writtenFiles.add(target)
+                    } finally {
+                        image.flush()
+                    }
+                }
+            }
+            return writtenFiles
+        } catch (error: Exception) {
+            writtenFiles.forEach { runCatching { Files.deleteIfExists(it) } }
+            throw error
+        } finally {
+            Files.deleteIfExists(temporaryPdf)
+        }
+    }
+
+    private fun renderPageDirectory(html: String, target: Path, dpi: Float): List<Path> {
+        val parent = checkNotNull(target.parent) { "Target PNG has no parent: $target" }
+        Files.createDirectories(parent)
+        val baseName = target.fileName.toString().removeSuffix(".png")
+        val finalDirectory = uniqueDirectory(parent, "$baseName-png")
+        val temporaryDirectory = Files.createTempDirectory(parent, ".$baseName-png.")
+        try {
+            val temporaryFiles = renderPages(html, temporaryDirectory, baseName, dpi)
+            Files.move(
+                temporaryDirectory,
+                finalDirectory,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+            return temporaryFiles.map { finalDirectory.resolve(it.fileName) }
+        } finally {
+            if (Files.exists(temporaryDirectory)) {
+                deleteRecursively(temporaryDirectory)
+            }
+        }
+    }
+
+    private fun writeLongImage(html: String, target: Path, dpi: Float) {
+        val processor = BufferedImagePageProcessor(
+            BufferedImage.TYPE_INT_RGB,
+            dpi / JAVA2D_DOTS_PER_INCH,
+        )
+        createJava2DBuilder(html)
+            .toSinglePage(processor)
+            .runPaged()
+        val image = processor.pageImages.singleOrNull()
+            ?: error("Expected one long PNG image")
+        try {
+            writePng(image, target)
+        } finally {
+            image.flush()
+        }
+    }
+
+    private fun uniqueDirectory(parent: Path, baseName: String): Path {
+        var candidate = parent.resolve(baseName)
+        var suffix = 2
+        while (Files.exists(candidate)) {
+            candidate = parent.resolve("$baseName-$suffix")
+            suffix++
+        }
+        return candidate
+    }
+
+    private fun deleteRecursively(directory: Path) {
+        runCatching {
+            Files.walk(directory).use { paths ->
+                paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+            }
+        }
+    }
+
+    private fun createJava2DBuilder(html: String): Java2DRendererBuilder =
+        Java2DRendererBuilder()
+            .withHtmlContent(html, null)
+            .useFastMode()
+            .also { builder ->
+                registerFont(builder, "/fonts/NotoSansSC-Regular.ttf", 400)
+                registerFont(builder, "/fonts/NotoSansSC-Bold.ttf", 700)
+            }
+
+    private fun registerFont(builder: Java2DRendererBuilder, resource: String, weight: Int) {
+        builder.useFont(
+            FSSupplier<InputStream> {
+                checkNotNull(javaClass.getResourceAsStream(resource)) {
+                    "Missing font resource $resource"
+                }
+            },
+            "Md2Other Sans",
+            weight,
+            FontStyle.NORMAL,
+            true,
+        )
+    }
+
+    private fun writePng(image: BufferedImage, target: Path) {
+        check(ImageIO.write(image, "png", target.toFile())) {
+            "No PNG image writer is available"
+        }
+    }
+
+    companion object {
+        private const val JAVA2D_DOTS_PER_INCH = 72.0
+    }
+}

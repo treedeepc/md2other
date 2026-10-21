@@ -1,0 +1,69 @@
+package cn.treedeep.md2other
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.file.Files
+import javax.imageio.ImageIO
+
+class PngRendererTest {
+    @Test
+    fun `renders a 150 dpi long image`() {
+        val markdown = buildString {
+            appendLine("# PNG 长图")
+            appendLine()
+            appendLine("## 连续内容")
+            repeat(90) { index ->
+                appendLine()
+                appendLine("第 ${index + 1} 段内容，用于验证长图高度不受 A4 分页限制。")
+            }
+        }
+        val html = MarkdownHtmlRenderer().render(markdown)
+        val target = Files.createTempFile("md2other-long-", ".png")
+
+        PngRenderer().render(html, target, splitPages = false, dpi = 150f)
+
+        assertEquals("PNG", pngHeader(target))
+        ImageIO.read(target.toFile()).useImage { image ->
+            assertTrue(image.width in 1238..1241)
+            assertTrue(image.height > 1754)
+        }
+    }
+
+    @Test
+    fun `renders numbered 150 dpi page images in a unique directory`() {
+        val markdown = buildString {
+            appendLine("# 分页 PNG")
+            repeat(140) { index ->
+                appendLine()
+                appendLine("第 ${index + 1} 段内容，用于验证分页输出。")
+            }
+        }
+        val html = MarkdownHtmlRenderer().render(markdown)
+        val outputDirectory = Files.createTempDirectory("md2other-pages-")
+        val target = outputDirectory.resolve("sample.png")
+
+        val files = PngRenderer().render(html, target, splitPages = true, dpi = 150f)
+
+        assertTrue(files.size >= 2)
+        assertEquals(outputDirectory.resolve("sample-png"), files.first().parent)
+        assertEquals("sample-01.png", files.first().fileName.toString())
+        files.forEach { file ->
+            assertEquals("PNG", pngHeader(file))
+            ImageIO.read(file.toFile()).useImage { image ->
+                assertTrue(image.width in 1238..1241)
+            }
+        }
+    }
+
+    private fun pngHeader(file: java.nio.file.Path): String =
+        Files.readAllBytes(file).copyOfRange(1, 4).toString(Charsets.US_ASCII)
+
+    private inline fun <T> T.useImage(block: (java.awt.image.BufferedImage) -> Unit) {
+        try {
+            block(this as java.awt.image.BufferedImage)
+        } finally {
+            (this as java.awt.image.BufferedImage).flush()
+        }
+    }
+}
