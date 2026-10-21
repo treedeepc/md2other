@@ -152,9 +152,20 @@ class MarkdownExportService(private val project: Project) {
             val notification = NotificationGroupManager.getInstance()
                 .getNotificationGroup("Md2Other.Export")
                 .createNotification(title, content, NotificationType.INFORMATION)
+            val openTarget = if (format == ExportFormat.PNG && targets.size > 1) {
+                targets.first().parent ?: targets.first()
+            } else {
+                targets.first()
+            }
             notification.addAction(
-                NotificationAction.createSimpleExpiring("Open ${format.label}") {
-                    openFile(targets.first())
+                NotificationAction.createSimpleExpiring(
+                    if (format == ExportFormat.PNG && targets.size > 1) {
+                        "Open Folder"
+                    } else {
+                        "Open ${format.label}"
+                    },
+                ) {
+                    openFile(openTarget)
                 },
             )
             notification.notify(project)
