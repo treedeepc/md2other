@@ -3,6 +3,7 @@ package cn.treedeep.md2other
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogWrapper
 import java.awt.BorderLayout
+import java.awt.CardLayout
 import java.awt.FlowLayout
 import java.awt.GridLayout
 import javax.swing.BorderFactory
@@ -41,8 +42,10 @@ internal class ExportFormatDialog(
 ) : DialogWrapper(true) {
     private val formatChooser = ComboBox(arrayOf("PDF", "PNG", "Word"))
     private val singleImage = JCheckBox("Merge all pages into one PNG", true)
-    private val dpiChooser = ComboBox(arrayOf("72", "96", "150", "200", "300"))
-    private val navigation = JCheckBox("Table of contents / bookmarks", true)
+    private val dpiChooser = ComboBox(SUPPORTED_DPI.map(Int::toString).toTypedArray())
+    private val navigation = JCheckBox("Include navigation", true)
+    private val cards = JPanel(CardLayout())
+    private val explanation = JLabel()
 
     init {
         title = "Export to X"
@@ -50,7 +53,9 @@ internal class ExportFormatDialog(
         isResizable = false
         formatChooser.selectedIndex = initialOptions.format.ordinal
         singleImage.isSelected = !initialOptions.splitPages
-        dpiChooser.selectedItem = initialOptions.dpi.toString()
+        dpiChooser.selectedItem = initialOptions.dpi
+            .takeIf { it in SUPPORTED_DPI }
+            ?.toString()
         navigation.isSelected = initialOptions.includeNavigation
         init()
     }
@@ -60,25 +65,26 @@ internal class ExportFormatDialog(
         formatRow.add(JLabel("Format:"))
         formatRow.add(formatChooser)
 
-        val pngOptions = JPanel(GridLayout(0, 2, 8, 8))
-        pngOptions.add(JLabel("Single image:"))
-        pngOptions.add(singleImage)
-        pngOptions.add(JLabel("DPI:"))
-        pngOptions.add(dpiChooser)
-        pngOptions.add(JLabel("Navigation:"))
-        pngOptions.add(navigation)
+        val pngOptions = JPanel(GridLayout(0, 2, 8, 8)).apply {
+            add(JLabel("Single image:"))
+            add(singleImage)
+            add(JLabel("DPI:"))
+            add(dpiChooser)
+        }
+        val navigationOptions = JPanel(FlowLayout(FlowLayout.LEFT, 0, 0)).apply {
+            add(navigation)
+        }
+        cards.add(pngOptions, ExportFormat.PNG.name)
+        cards.add(navigationOptions, "NAVIGATION")
 
-        formatChooser.addActionListener { updatePngOptions() }
-        updatePngOptions()
+        formatChooser.addActionListener { updateOptions() }
+        updateOptions()
 
         return JPanel(BorderLayout(0, 8)).apply {
             border = BorderFactory.createEmptyBorder(12, 12, 12, 12)
             add(formatRow, BorderLayout.NORTH)
-            add(pngOptions, BorderLayout.CENTER)
-            add(
-                JLabel("Unchecking single image creates one PNG per page."),
-                BorderLayout.SOUTH,
-            )
+            add(cards, BorderLayout.CENTER)
+            add(explanation, BorderLayout.SOUTH)
         }
     }
 
@@ -92,10 +98,23 @@ internal class ExportFormatDialog(
         )
     }
 
-    private fun updatePngOptions() {
-        val isPng = formatChooser.selectedIndex == ExportFormat.PNG.ordinal
-        singleImage.isEnabled = isPng
-        dpiChooser.isEnabled = isPng
-        navigation.isEnabled = !isPng
+    private fun updateOptions() {
+        val format = ExportFormat.entries[formatChooser.selectedIndex]
+        if (format == ExportFormat.PNG) {
+            (cards.layout as CardLayout).show(cards, ExportFormat.PNG.name)
+            explanation.text = "Unchecking single image creates one PNG per page."
+        } else {
+            (cards.layout as CardLayout).show(cards, "NAVIGATION")
+            navigation.text = if (format == ExportFormat.PDF) {
+                "Include heading bookmarks"
+            } else {
+                "Include table of contents"
+            }
+            explanation.text = "Navigation can be changed for the next export."
+        }
+    }
+
+    private companion object {
+        val SUPPORTED_DPI = listOf(72, 96, 150, 200, 300)
     }
 }
