@@ -2,10 +2,9 @@ package cn.treedeep.md2other
 
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogWrapper
-import java.awt.BorderLayout
-import java.awt.CardLayout
-import java.awt.FlowLayout
-import java.awt.GridLayout
+import java.awt.GridBagConstraints
+import java.awt.GridBagLayout
+import java.awt.Insets
 import javax.swing.BorderFactory
 import javax.swing.JCheckBox
 import javax.swing.JComponent
@@ -13,12 +12,14 @@ import javax.swing.JLabel
 import javax.swing.JPanel
 
 internal enum class ExportFormat(
-    val label: String,
     val extension: String,
 ) {
-    PDF("PDF", "pdf"),
-    PNG("PNG", "png"),
-    DOCX("Word", "docx"),
+    PDF("pdf"),
+    PNG("png"),
+    DOCX("docx");
+
+    val label: String
+        get() = Md2OtherBundle.message("format.${name.lowercase()}")
 }
 
 internal data class ExportOptions(
@@ -40,16 +41,26 @@ internal data class ExportOptions(
 internal class ExportFormatDialog(
     private val initialOptions: ExportOptions,
 ) : DialogWrapper(true) {
-    private val formatChooser = ComboBox(arrayOf("PDF", "PNG", "Word"))
-    private val singleImage = JCheckBox("Merge all pages into one PNG", true)
+    private val formatChooser = ComboBox(
+        ExportFormat.entries.map(ExportFormat::label).toTypedArray(),
+    )
+    private val singleImage = JCheckBox(
+        Md2OtherBundle.message("dialog.png.singleImage.option"),
+        true,
+    )
     private val dpiChooser = ComboBox(SUPPORTED_DPI.map(Int::toString).toTypedArray())
-    private val navigation = JCheckBox("Include navigation", true)
-    private val cards = JPanel(CardLayout())
+    private val navigation = JCheckBox("", true)
+    private val formatLabel = JLabel(Md2OtherBundle.message("dialog.format.label"))
+    private val singleImageLabel = JLabel(Md2OtherBundle.message("dialog.png.singleImage.label"))
+    private val dpiLabel = JLabel(Md2OtherBundle.message("dialog.png.dpi.label"))
+    private val navigationLabel = JLabel(Md2OtherBundle.message("dialog.navigation.label"))
     private val explanation = JLabel()
+    private lateinit var content: JPanel
 
     init {
-        title = "Export Markdown"
-        setOKButtonText("Continue")
+        title = Md2OtherBundle.message("dialog.title")
+        setOKButtonText(Md2OtherBundle.message("dialog.continue"))
+        setCancelButtonText(Md2OtherBundle.message("dialog.cancel"))
         isResizable = false
         formatChooser.selectedIndex = initialOptions.format.ordinal
         singleImage.isSelected = !initialOptions.splitPages
@@ -62,31 +73,29 @@ internal class ExportFormatDialog(
     }
 
     override fun createCenterPanel(): JComponent {
-        val formatRow = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0))
-        formatRow.add(JLabel("Format:"))
-        formatRow.add(formatChooser)
-
-        val pngOptions = JPanel(GridLayout(0, 2, 8, 8)).apply {
-            add(JLabel("Single image:"))
-            add(singleImage)
-            add(JLabel("DPI:"))
-            add(dpiChooser)
+        content = JPanel(GridBagLayout()).apply {
+            border = BorderFactory.createEmptyBorder(12, 12, 12, 12)
         }
-        val navigationOptions = JPanel(FlowLayout(FlowLayout.LEFT, 0, 0)).apply {
-            add(navigation)
-        }
-        cards.add(pngOptions, ExportFormat.PNG.name)
-        cards.add(navigationOptions, "NAVIGATION")
+        addRow(0, formatLabel, formatChooser, GridBagConstraints.NONE, 0.0)
+        addRow(1, singleImageLabel, singleImage, GridBagConstraints.NONE, 0.0)
+        addRow(2, dpiLabel, dpiChooser, GridBagConstraints.HORIZONTAL, 1.0)
+        addRow(3, navigationLabel, navigation, GridBagConstraints.NONE, 0.0)
+        content.add(
+            explanation,
+            GridBagConstraints().apply {
+                gridx = 0
+                gridy = 4
+                gridwidth = 2
+                weightx = 1.0
+                fill = GridBagConstraints.HORIZONTAL
+                anchor = GridBagConstraints.WEST
+                insets = Insets(12, 0, 0, 0)
+            },
+        )
 
         formatChooser.addActionListener { updateOptions() }
         updateOptions()
-
-        return JPanel(BorderLayout(0, 8)).apply {
-            border = BorderFactory.createEmptyBorder(12, 12, 12, 12)
-            add(formatRow, BorderLayout.NORTH)
-            add(cards, BorderLayout.CENTER)
-            add(explanation, BorderLayout.SOUTH)
-        }
+        return content
     }
 
     fun choose(): ExportOptions? {
@@ -101,19 +110,57 @@ internal class ExportFormatDialog(
 
     private fun updateOptions() {
         val format = ExportFormat.entries[formatChooser.selectedIndex]
-        if (format == ExportFormat.PNG) {
-            (cards.layout as CardLayout).show(cards, ExportFormat.PNG.name)
+        val isPng = format == ExportFormat.PNG
+        singleImageLabel.isVisible = isPng
+        singleImage.isVisible = isPng
+        dpiLabel.isVisible = isPng
+        dpiChooser.isVisible = isPng
+        navigationLabel.isVisible = !isPng
+        navigation.isVisible = !isPng
+        if (isPng) {
             updateDpiChoices()
-            explanation.text = "Unchecking single image creates one PNG per page."
+            explanation.text = Md2OtherBundle.message("dialog.png.explanation")
         } else {
-            (cards.layout as CardLayout).show(cards, "NAVIGATION")
             navigation.text = if (format == ExportFormat.PDF) {
-                "Include heading bookmarks"
+                Md2OtherBundle.message("dialog.navigation.pdf")
             } else {
-                "Include table of contents"
+                Md2OtherBundle.message("dialog.navigation.docx")
             }
-            explanation.text = "Navigation can be changed for the next export."
+            explanation.text = Md2OtherBundle.message("dialog.navigation.explanation")
         }
+        content.revalidate()
+        content.repaint()
+    }
+
+    private fun addRow(
+        row: Int,
+        label: JLabel,
+        component: JComponent,
+        fill: Int,
+        weightX: Double,
+    ) {
+        content.add(
+            label,
+            GridBagConstraints().apply {
+                gridx = 0
+                gridy = row
+                weightx = 0.0
+                this.fill = GridBagConstraints.NONE
+                anchor = GridBagConstraints.WEST
+                insets = Insets(6, 0, 6, 12)
+            },
+        )
+        content.add(
+            component,
+            GridBagConstraints().apply {
+                gridx = 1
+                gridy = row
+                weightx = weightX
+                this.fill = fill
+                anchor = GridBagConstraints.WEST
+                insets = Insets(6, 0, 6, 0)
+            },
+        )
     }
 
     private fun updateDpiChoices() {

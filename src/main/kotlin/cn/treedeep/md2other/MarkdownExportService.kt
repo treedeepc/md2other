@@ -34,25 +34,25 @@ class MarkdownExportService(private val project: Project) {
         val target = chooseTarget(file, format, options.splitPages) ?: return
         ProgressManager.getInstance().run(object : Task.Backgroundable(
             project,
-            "Exporting Markdown to ${format.label}",
+            Md2OtherBundle.message("progress.export", format.label),
             true,
         ) {
             override fun run(indicator: ProgressIndicator) {
                 indicator.isIndeterminate = true
                 try {
-                    indicator.text = "Reading Markdown"
+                    indicator.text = Md2OtherBundle.message("progress.reading")
                     val markdown = MarkdownDocumentReader.read(file)
                     val sourcePath = Paths.get(file.path)
                     val sourceDirectory = sourcePath.parent ?: project.basePath?.let(Paths::get)
                         ?: sourcePath
 
-                    indicator.text = "Rendering HTML"
+                    indicator.text = Md2OtherBundle.message("progress.rendering")
                     val rendered = MarkdownHtmlRenderer().render(
                         markdown,
                         includeBookmarks = format == ExportFormat.PDF && options.includeNavigation,
                     )
                     ImageResolver().resolve(rendered, sourceDirectory).use { images ->
-                        indicator.text = "Writing ${format.label}"
+                        indicator.text = Md2OtherBundle.message("progress.writing", format.label)
                         val renderWarnings = mutableListOf<String>()
                         val targets = when (format) {
                             ExportFormat.PDF -> {
@@ -102,13 +102,13 @@ class MarkdownExportService(private val project: Project) {
                 false,
                 false,
                 false,
-            ).withTitle("Choose PNG output directory")
+            ).withTitle(Md2OtherBundle.message("chooser.png.directory"))
             val directory = FileChooser.chooseFile(descriptor, project, file.parent) ?: return null
             return Paths.get(directory.path).resolve("${file.nameWithoutExtension}.png")
         }
         val descriptor = FileSaverDescriptor(
-            "Export Markdown to ${format.label}",
-            "Choose where to save the ${format.label}",
+            Md2OtherBundle.message("chooser.export.title", format.label),
+            Md2OtherBundle.message("chooser.export.description", format.label),
             format.extension,
         )
         val wrapper = FileChooserFactory.getInstance()
@@ -129,18 +129,24 @@ class MarkdownExportService(private val project: Project) {
     ) {
         ApplicationManager.getApplication().invokeLater {
             val exported = if (format == ExportFormat.PNG && targets.size > 1) {
-                "${targets.size} PNG pages exported"
+                Md2OtherBundle.message("notification.pages", targets.size)
             } else {
-                "${format.label} exported"
+                Md2OtherBundle.message("notification.exported", format.label)
             }
             val title = if (warnings.isEmpty()) {
                 exported
             } else {
-                "$exported with ${warnings.size} image warning(s)"
+                Md2OtherBundle.message("notification.withWarnings", exported, warnings.size)
             }
-            val content = buildString {
+            val notificationContent = buildString {
                 if (format == ExportFormat.PNG && targets.size > 1) {
-                    append("${targets.size} PNG pages in ${targets.first().parent}")
+                    append(
+                        Md2OtherBundle.message(
+                            "notification.pagesLocation",
+                            targets.size,
+                            targets.first().parent,
+                        ),
+                    )
                 } else {
                     append(targets.single())
                 }
@@ -151,7 +157,7 @@ class MarkdownExportService(private val project: Project) {
             }
             val notification = NotificationGroupManager.getInstance()
                 .getNotificationGroup("Md2Other.Export")
-                .createNotification(title, content, NotificationType.INFORMATION)
+                .createNotification(title, notificationContent, NotificationType.INFORMATION)
             val openTarget = if (format == ExportFormat.PNG && targets.size > 1) {
                 targets.first().parent ?: targets.first()
             } else {
@@ -160,9 +166,9 @@ class MarkdownExportService(private val project: Project) {
             notification.addAction(
                 NotificationAction.createSimpleExpiring(
                     if (format == ExportFormat.PNG && targets.size > 1) {
-                        "Open Folder"
+                        Md2OtherBundle.message("notification.open.folder")
                     } else {
-                        "Open ${format.label}"
+                        Md2OtherBundle.message("notification.open.format", format.label)
                     },
                 ) {
                     openFile(openTarget)
@@ -177,7 +183,7 @@ class MarkdownExportService(private val project: Project) {
             NotificationGroupManager.getInstance()
                 .getNotificationGroup("Md2Other.Export")
                 .createNotification(
-                    "Failed to export ${target.fileName}",
+                    Md2OtherBundle.message("notification.failure", target.fileName),
                     error.message ?: error.javaClass.simpleName,
                     NotificationType.ERROR,
                 )

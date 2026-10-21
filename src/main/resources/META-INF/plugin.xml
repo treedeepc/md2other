@@ -20,6 +20,8 @@
     <depends>com.intellij.modules.platform</depends>
     <depends>org.intellij.plugins.markdown</depends>
 
+    <resource-bundle>messages.Md2OtherBundle</resource-bundle>
+
     <extensions defaultExtensionNs="com.intellij">
         <notificationGroup id="Md2Other.Export" displayType="BALLOON"/>
     </extensions>
@@ -27,8 +29,8 @@
     <actions>
         <action id="Md2Other.Export"
                 class="cn.treedeep.md2other.ExportAction"
-                text="Export Markdown…"
-                description="Choose a format and export the current Markdown file">
+                text="action.exportMarkdown.text"
+                description="action.exportMarkdown.description">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>
             <add-to-group group-id="Markdown.PreviewGroup" anchor="last"/>
