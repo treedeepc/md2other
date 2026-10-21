@@ -5,9 +5,17 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Entities
 import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 data class ImageResolution(
     val html: String,
@@ -19,22 +27,73 @@ data class ImageResolution(
     }
 }
 
-class ImageResolver {
+class ImageResolver(
+    private val httpClient: HttpClient = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(5))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build(),
+    private val maxImageBytes: Long = 15L * 1024L * 1024L,
+    private val perImageTimeout: Duration = Duration.ofSeconds(10),
+    private val totalTimeout: Duration = Duration.ofSeconds(30),
+) {
     fun resolve(html: String, baseDir: Path): ImageResolution {
         val document = Jsoup.parse(html, "", org.jsoup.parser.Parser.xmlParser())
+        val remoteImages = document.select("img[src]").filter {
+            it.attr("src").startsWith("http://") || it.attr("src").startsWith("https://")
+        }
         val warnings = mutableListOf<String>()
+        val temporaryFiles = mutableListOf<Path>()
 
-        document.select("img[src]").forEach { image ->
-            val source = image.attr("src").trim()
-            when {
-                source.startsWith("data:image/") -> Unit
-                source.startsWith("http://") || source.startsWith("https://") -> Unit
-                else -> {
+        document.select("img[src]")
+            .filterNot { it in remoteImages }
+            .forEach { image ->
+                val source = image.attr("src").trim()
+                if (!source.startsWith("data:image/")) {
                     resolveLocal(image, baseDir)?.let { warning ->
                         image.replaceWith(warningElement(image, source, warning))
                         warnings += warning
                     }
                 }
+            }
+
+        if (remoteImages.isNotEmpty()) {
+            val executor = Executors.newFixedThreadPool(4)
+            try {
+                val futures = remoteImages.map { image ->
+                    CompletableFuture.supplyAsync(
+                        { download(image.attr("src")) },
+                        executor,
+                    )
+                }
+                val deadline = System.nanoTime() + totalTimeout.toNanos()
+                futures.forEachIndexed { index, future ->
+                    val image = remoteImages[index]
+                    val source = image.attr("src")
+                    val remainingNanos = (deadline - System.nanoTime()).coerceAtLeast(0L)
+                    try {
+                        val downloaded = future.get(remainingNanos, TimeUnit.NANOSECONDS)
+                        if (downloaded == null) {
+                            addNetworkWarning(image, source, "Network image unavailable", warnings)
+                        } else {
+                            image.attr("src", downloaded.path.toUri().toString())
+                            temporaryFiles.add(downloaded.path)
+                        }
+                    } catch (_: TimeoutException) {
+                        future.cancel(true)
+                        runCatching { future.getNow(null) }
+                            .getOrNull()
+                            ?.let { temporaryFiles.add(it.path) }
+                        addNetworkWarning(image, source, "Network image timed out", warnings)
+                    } catch (error: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        future.cancel(true)
+                        addNetworkWarning(image, source, "Network image unavailable", warnings)
+                    } catch (_: Exception) {
+                        addNetworkWarning(image, source, "Network image unavailable", warnings)
+                    }
+                }
+            } finally {
+                executor.shutdownNow()
             }
         }
 
@@ -42,7 +101,57 @@ class ImageResolver {
             .syntax(Document.OutputSettings.Syntax.xml)
             .escapeMode(Entities.EscapeMode.xhtml)
             .charset(Charsets.UTF_8)
-        return ImageResolution(document.outerHtml(), warnings.distinct())
+        return ImageResolution(document.outerHtml(), warnings.distinct(), temporaryFiles)
+    }
+
+    private fun download(source: String): DownloadedImage? = try {
+        val request = HttpRequest.newBuilder(URI.create(source))
+            .timeout(perImageTimeout)
+            .GET()
+            .build()
+        val response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        val contentLength = response.headers().firstValueAsLong("Content-Length").orElse(-1L)
+        val contentType = response.headers().firstValue("Content-Type").orElse("").lowercase()
+        if (response.statusCode() !in 200..299 ||
+            !contentType.startsWith("image/") ||
+            contentLength > maxImageBytes
+        ) {
+            response.body().close()
+            null
+        } else {
+            val suffix = when {
+                contentType.startsWith("image/png") -> ".png"
+                contentType.startsWith("image/jpeg") -> ".jpg"
+                contentType.startsWith("image/gif") -> ".gif"
+                contentType.startsWith("image/webp") -> ".webp"
+                else -> ".img"
+            }
+            val target = Files.createTempFile("md2other-image-", suffix)
+            try {
+                response.body().use { input ->
+                    Files.newOutputStream(target).use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var total = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            if (total > maxImageBytes) {
+                                Files.deleteIfExists(target)
+                                return null
+                            }
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                Files.deleteIfExists(target)
+                throw error
+            }
+            DownloadedImage(target)
+        }
+    } catch (_: Exception) {
+        null
     }
 
     private fun resolveLocal(image: Element, baseDir: Path): String? {
@@ -66,4 +175,16 @@ class ImageResolver {
             .addClass("image-warning")
             .text("Image unavailable: $alt - $source ($warning)")
     }
+
+    private fun addNetworkWarning(
+        image: Element,
+        source: String,
+        warning: String,
+        warnings: MutableList<String>,
+    ) {
+        image.replaceWith(warningElement(image, source, warning))
+        warnings += "$warning: $source"
+    }
+
+    private data class DownloadedImage(val path: Path)
 }
