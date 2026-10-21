@@ -48,7 +48,7 @@ internal class ExportFormatDialog(
     private val explanation = JLabel()
 
     init {
-        title = "Export to X"
+        title = "Export Markdown"
         setOKButtonText("Continue")
         isResizable = false
         formatChooser.selectedIndex = initialOptions.format.ordinal
@@ -57,6 +57,7 @@ internal class ExportFormatDialog(
             .takeIf { it in SUPPORTED_DPI }
             ?.toString()
         navigation.isSelected = initialOptions.includeNavigation
+        singleImage.addActionListener { updateDpiChoices() }
         init()
     }
 
@@ -102,6 +103,7 @@ internal class ExportFormatDialog(
         val format = ExportFormat.entries[formatChooser.selectedIndex]
         if (format == ExportFormat.PNG) {
             (cards.layout as CardLayout).show(cards, ExportFormat.PNG.name)
+            updateDpiChoices()
             explanation.text = "Unchecking single image creates one PNG per page."
         } else {
             (cards.layout as CardLayout).show(cards, "NAVIGATION")
@@ -114,7 +116,18 @@ internal class ExportFormatDialog(
         }
     }
 
+    private fun updateDpiChoices() {
+        val options = if (singleImage.isSelected) SINGLE_IMAGE_DPI else ALL_DPI
+        val selected = dpiChooser.selectedItem?.toString()?.toIntOrNull()
+        val fallback = if (singleImage.isSelected) 200 else 300
+        dpiChooser.removeAllItems()
+        options.forEach { dpiChooser.addItem(it.toString()) }
+        dpiChooser.selectedItem = (selected?.takeIf { it in options } ?: fallback).toString()
+    }
+
     private companion object {
-        val SUPPORTED_DPI = listOf(72, 96, 150, 200, 300)
+        val SINGLE_IMAGE_DPI = listOf(72, 96, 150, 200)
+        val ALL_DPI = listOf(72, 96, 150, 200, 300)
+        val SUPPORTED_DPI = ALL_DPI
     }
 }
