@@ -115,13 +115,13 @@ MarkdownHtmlRenderer  ImageResolver
 - 先写入目标目录内的临时 PDF，再通过同一文件系统内的原子移动替换用户选择的目标路径。
 - 渲染或写入失败时删除临时文件。
 
-### 4.6 PreviewExportExtension
+### 4.6 预览区动作
 
-- 实现 Markdown 插件的浏览器预览扩展。
-- 通过注入脚本在预览区提供“Export to PDF”右键菜单项。
-- 使用 `BrowserPipe` 将导出请求传回 IDE。
-- 调用与项目树和编辑器相同的 `MarkdownExportService`，不复制转换逻辑。
-- 预览实现不支持消息通道时隐藏菜单项；项目树和编辑器入口仍可用。
+- 向 Markdown 插件 2025.3 提供的原生 `Markdown.PreviewGroup` 右键菜单组注册
+  “Export to PDF”。
+- 保留预览现有的“Adjust Font Size”和“Find”等菜单项。
+- 与项目树和编辑器复用同一个 `ExportPdfAction` 和 `MarkdownExportService`，不复制转换逻辑。
+- 预览右键菜单的数据上下文不包含 Markdown 文件时不显示该动作。
 
 ## 5. 打印版面
 
@@ -170,21 +170,20 @@ src/main/kotlin/cn/treedeep/md2other/
 ├── MarkdownExportService.kt
 ├── MarkdownHtmlRenderer.kt
 ├── ImageResolver.kt
-├── PdfRenderer.kt
-└── PreviewExportExtension.kt
+└── PdfRenderer.kt
 
 src/main/resources/
 ├── META-INF/plugin.xml
-├── messages/Md2OtherBundle.properties
 ├── pdf/pdf.css
-├── preview/export-context-menu.js
 ├── fonts/NotoSansSC-Regular.ttf
 └── fonts/NotoSansSC-Bold.ttf
 
 src/test/kotlin/cn/treedeep/md2other/
 ├── MarkdownHtmlRendererTest.kt
 ├── ImageResolverTest.kt
-└── PdfRendererTest.kt
+├── NetworkImageResolverTest.kt
+├── PdfRendererTest.kt
+└── AtomicPdfWriterTest.kt
 ```
 
 模板自带随机数工具窗口及其无用资源将被移除。
