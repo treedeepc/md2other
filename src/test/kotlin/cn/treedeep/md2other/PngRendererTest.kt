@@ -119,6 +119,17 @@ class PngRendererTest {
         assertTrue(files.all { it.fileName.toString().endsWith(".png") })
     }
 
+    @Test
+    fun `removes horizontal rules from PNG HTML only`() {
+        val html = MarkdownHtmlRenderer().render("# 第一节\n\n---\n\n# 第二节")
+
+        assertTrue(html.contains("<hr"))
+        val pngHtml = PngRenderer().prepareHtml(html)
+        assertTrue(!pngHtml.contains("<hr"))
+        assertTrue(pngHtml.contains("第一节"))
+        assertTrue(pngHtml.contains("第二节"))
+    }
+
     private fun pngHeader(file: java.nio.file.Path): String =
         Files.readAllBytes(file).copyOfRange(1, 4).toString(Charsets.US_ASCII)
 
