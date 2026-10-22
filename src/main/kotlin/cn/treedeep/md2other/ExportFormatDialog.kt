@@ -98,13 +98,9 @@ internal class ExportFormatDialog(
         formatChooser.addActionListener { updateOptions() }
         navigation.text = Md2OtherBundle.message("dialog.navigation.pdf")
         explanation.text = Md2OtherBundle.message("dialog.png.explanation")
-        val preferredSize = content.preferredSize
-        val maximumLayoutSize = Dimension(
-            maxOf(preferredSize.width, JBUI.scale(680)),
-            preferredSize.height,
-        )
-        content.preferredSize = maximumLayoutSize
-        content.minimumSize = maximumLayoutSize
+        val dialogSize = Dimension(JBUI.scale(440), content.preferredSize.height)
+        content.preferredSize = dialogSize
+        content.minimumSize = dialogSize
         updateOptions()
         return content
     }
