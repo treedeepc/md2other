@@ -11,5 +11,6 @@ class ExportFormatDialogTest : BasePlatformTestCase() {
         assertEquals(JBUI.scale(350), contentPanel.preferredSize.width)
         assertEquals(JBUI.scale(350), contentPanel.minimumSize.width)
         assertEquals(contentPanel.preferredSize.height, contentPanel.minimumSize.height)
+        assertTrue(contentPanel.preferredSize.height <= JBUI.scale(60))
     }
 }

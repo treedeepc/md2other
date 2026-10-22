@@ -70,6 +70,7 @@ internal class ExportFormatDialog(
     private val navigationLabel = JLabel(Md2OtherBundle.message("dialog.navigation.label"))
     private val explanation = JLabel()
     private lateinit var content: JPanel
+    private var maximumContentHeight = 0
 
     init {
         setOKButtonText(Md2OtherBundle.message("dialog.continue"))
@@ -123,10 +124,7 @@ internal class ExportFormatDialog(
         formatChooser.addActionListener { updateOptions() }
         navigation.text = Md2OtherBundle.message("dialog.navigation.pdf")
         explanation.text = Md2OtherBundle.message("dialog.png.explanation")
-        // 高度按所有格式中最多的行数计算，之后隐藏无关行，保证切换时尺寸稳定。
-        val dialogSize = Dimension(JBUI.scale(350), content.preferredSize.height)
-        content.preferredSize = dialogSize
-        content.minimumSize = dialogSize
+        maximumContentHeight = content.preferredSize.height
         updateOptions()
         return content
     }
@@ -162,8 +160,26 @@ internal class ExportFormatDialog(
             }
             explanation.text = Md2OtherBundle.message("dialog.navigation.explanation")
         }
+        updateContentHeight(format)
         content.revalidate()
         content.repaint()
+    }
+
+    private fun updateContentHeight(format: ExportFormat) {
+        // PDF/Word 行数较少，额外缩短内容区，让说明文字到按钮的距离与 PNG 一致。
+        val contentHeight = if (format == ExportFormat.PNG) {
+            maximumContentHeight
+        } else {
+            maximumContentHeight - JBUI.scale(40)
+        }
+        val dialogSize = Dimension(JBUI.scale(DIALOG_WIDTH), contentHeight)
+        if (content.preferredSize == dialogSize && content.minimumSize == dialogSize) return
+
+        content.preferredSize = dialogSize
+        content.minimumSize = dialogSize
+        if (window?.isShowing == true) {
+            pack()
+        }
     }
 
     private fun addRow(
@@ -208,6 +224,7 @@ internal class ExportFormatDialog(
     }
 
     private companion object {
+        const val DIALOG_WIDTH = 350
         val SINGLE_IMAGE_DPI = listOf(72, 96, 150, 200)
         val ALL_DPI = listOf(72, 96, 150, 200, 300)
         val SUPPORTED_DPI = ALL_DPI
