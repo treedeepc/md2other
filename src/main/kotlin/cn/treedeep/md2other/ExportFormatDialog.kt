@@ -70,7 +70,7 @@ internal class ExportFormatDialog(
     private val navigationLabel = JLabel(Md2OtherBundle.message("dialog.navigation.label"))
     private val explanation = JLabel()
     private lateinit var content: JPanel
-    private var maximumContentHeight = 0
+    private var pngContentHeight = 0
 
     init {
         setOKButtonText(Md2OtherBundle.message("dialog.continue"))
@@ -124,7 +124,8 @@ internal class ExportFormatDialog(
         formatChooser.addActionListener { updateOptions() }
         navigation.text = Md2OtherBundle.message("dialog.navigation.pdf")
         explanation.text = Md2OtherBundle.message("dialog.png.explanation")
-        maximumContentHeight = content.preferredSize.height
+        // 以参考图为准，PNG 内容区在自然高度上减少 20 逻辑像素。
+        pngContentHeight = content.preferredSize.height - JBUI.scale(20)
         updateOptions()
         return content
     }
@@ -168,9 +169,9 @@ internal class ExportFormatDialog(
     private fun updateContentHeight(format: ExportFormat) {
         // PDF/Word 行数较少，额外缩短内容区，让说明文字到按钮的距离与 PNG 一致。
         val contentHeight = if (format == ExportFormat.PNG) {
-            maximumContentHeight
+            pngContentHeight
         } else {
-            maximumContentHeight - JBUI.scale(40)
+            pngContentHeight - JBUI.scale(40)
         }
         val dialogSize = Dimension(JBUI.scale(DIALOG_WIDTH), contentHeight)
         if (content.preferredSize == dialogSize && content.minimumSize == dialogSize) return

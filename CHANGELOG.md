@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-10-22
+
+### Changed
+
+- Adjust the export dialog height for each format and keep spacing between the
+  help text and actions consistent.
+
 ## [1.0.1] - 2026-10-22
 
 ### Changed
