@@ -8,6 +8,7 @@ import java.awt.GridBagConstraints
 import java.awt.GridBagLayout
 import java.awt.Insets
 import javax.swing.BorderFactory
+import javax.swing.Box
 import javax.swing.JCheckBox
 import javax.swing.JComponent
 import javax.swing.JLabel
@@ -74,11 +75,13 @@ internal class ExportFormatDialog(
         init()
     }
 
-    override fun createCenterPanel(): JComponent {
+    override fun createCenterPanel(): JComponent = buildContentPanel()
+
+    internal fun buildContentPanel(): JPanel {
         content = JPanel(GridBagLayout()).apply {
-            border = BorderFactory.createEmptyBorder(12, 12, 12, 12)
+            border = BorderFactory.createEmptyBorder(8, 20, 8, 20)
         }
-        addRow(0, formatLabel, formatChooser, GridBagConstraints.NONE, 0.0)
+        addRow(0, formatLabel, formatChooser, GridBagConstraints.HORIZONTAL, 1.0)
         addRow(1, singleImageLabel, singleImage, GridBagConstraints.NONE, 0.0)
         addRow(2, dpiLabel, dpiChooser, GridBagConstraints.HORIZONTAL, 1.0)
         addRow(3, navigationLabel, navigation, GridBagConstraints.NONE, 0.0)
@@ -91,14 +94,24 @@ internal class ExportFormatDialog(
                 weightx = 1.0
                 fill = GridBagConstraints.HORIZONTAL
                 anchor = GridBagConstraints.WEST
-                insets = Insets(12, 0, 0, 0)
+                insets = Insets(4, 0, 0, 0)
+            },
+        )
+        content.add(
+            Box.createVerticalGlue(),
+            GridBagConstraints().apply {
+                gridx = 0
+                gridy = 5
+                gridwidth = 2
+                weighty = 1.0
+                fill = GridBagConstraints.BOTH
             },
         )
 
         formatChooser.addActionListener { updateOptions() }
         navigation.text = Md2OtherBundle.message("dialog.navigation.pdf")
         explanation.text = Md2OtherBundle.message("dialog.png.explanation")
-        val dialogSize = Dimension(JBUI.scale(440), content.preferredSize.height)
+        val dialogSize = Dimension(JBUI.scale(350), content.preferredSize.height)
         content.preferredSize = dialogSize
         content.minimumSize = dialogSize
         updateOptions()
@@ -154,7 +167,7 @@ internal class ExportFormatDialog(
                 weightx = 0.0
                 this.fill = GridBagConstraints.NONE
                 anchor = GridBagConstraints.WEST
-                insets = Insets(6, 0, 6, 12)
+                insets = Insets(3, 0, 3, 12)
             },
         )
         content.add(
@@ -165,7 +178,7 @@ internal class ExportFormatDialog(
                 weightx = weightX
                 this.fill = fill
                 anchor = GridBagConstraints.WEST
-                insets = Insets(6, 0, 6, 0)
+                insets = Insets(3, 0, 3, 0)
             },
         )
     }
