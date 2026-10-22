@@ -61,7 +61,6 @@ internal class ExportFormatDialog(
     private lateinit var content: JPanel
 
     init {
-        title = Md2OtherBundle.message("dialog.title")
         setOKButtonText(Md2OtherBundle.message("dialog.continue"))
         setCancelButtonText(Md2OtherBundle.message("dialog.cancel"))
         isResizable = false
@@ -73,6 +72,7 @@ internal class ExportFormatDialog(
         navigation.isSelected = initialOptions.includeNavigation
         singleImage.addActionListener { updateDpiChoices() }
         init()
+        title = Md2OtherBundle.message("dialog.title")
     }
 
     override fun createCenterPanel(): JComponent = buildContentPanel()
