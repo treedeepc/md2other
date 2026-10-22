@@ -160,8 +160,8 @@ internal class ExportFormatDialog(
             }
             explanation.text = Md2OtherBundle.message("dialog.navigation.explanation")
         }
-        updateContentHeight(format)
         content.revalidate()
+        updateContentHeight(format)
         content.repaint()
     }
 
@@ -179,6 +179,9 @@ internal class ExportFormatDialog(
         content.minimumSize = dialogSize
         if (window?.isShowing == true) {
             pack()
+            // macOS 的弹窗实现可能保留切换前尺寸，显式回写首选尺寸确保能够缩小。
+            val preferredSize = preferredSize
+            window?.setSize(preferredSize.width, preferredSize.height)
         }
     }
 
