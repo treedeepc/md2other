@@ -17,6 +17,11 @@ import java.nio.file.StandardCopyOption
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 
+/**
+ * 将可打印 HTML 输出为 PNG。
+ *
+ * 支持单张长图和逐页目录两种模式；逐页模式先借助 PDF 分页，再按指定 DPI 转成图片。
+ */
 class PngRenderer {
     fun render(
         html: String,
@@ -24,6 +29,7 @@ class PngRenderer {
         splitPages: Boolean,
         dpi: Float,
     ): List<Path> {
+        // 分页模式需要目录；长图模式最终只产生一个文件。
         return if (splitPages) {
             renderPageDirectory(html, target, dpi)
         } else {
@@ -38,6 +44,7 @@ class PngRenderer {
         dpi: Float = 150f,
         maxHeightPixels: Int = MAX_LONG_IMAGE_HEIGHT,
     ) {
+        // 先写临时文件再替换，避免图片导出失败破坏已有同名文件。
         val parent = checkNotNull(target.parent) { "Target PNG has no parent: $target" }
         Files.createDirectories(parent)
         val temporary = Files.createTempFile(parent, ".${target.fileName}.", ".tmp")
@@ -60,6 +67,7 @@ class PngRenderer {
         baseName: String,
         dpi: Float = 150f,
     ): List<Path> {
+        // openhtmltopdf 的 PNG 页面处理器不易直接分页，复用 PDF 渲染器获得稳定分页。
         Files.createDirectories(outputDirectory)
         val temporaryPdf = Files.createTempFile(outputDirectory, ".$baseName.", ".pdf")
         val writtenFiles = mutableListOf<Path>()
@@ -94,6 +102,7 @@ class PngRenderer {
     }
 
     private fun renderPageDirectory(html: String, target: Path, dpi: Float): List<Path> {
+        // 所有页面先在临时目录生成，成功后再整体移动，避免留下不完整目录。
         val parent = checkNotNull(target.parent) { "Target PNG has no parent: $target" }
         Files.createDirectories(parent)
         val fileName = target.fileName.toString()
@@ -184,10 +193,14 @@ class PngRenderer {
     }
 
     companion object {
+        // 部分图片查看器无法稳定打开更高的单张图片，因此设置明确上限并提示用户分页导出。
         private const val MAX_LONG_IMAGE_HEIGHT = 30_000
         private const val JAVA2D_DOTS_PER_INCH = 72.0
     }
 
+    /**
+     * 在页面创建阶段检查缩放后的图片高度，超限时尽早终止而不是等到内存耗尽。
+     */
     private class HeightLimitedPageProcessor(
         private val scale: Double,
         private val maxHeightPixels: Int,

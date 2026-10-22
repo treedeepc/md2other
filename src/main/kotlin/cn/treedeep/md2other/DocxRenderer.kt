@@ -28,6 +28,11 @@ import javax.imageio.ImageIO
 import java.math.BigInteger
 import kotlin.math.min
 
+/**
+ * 将可打印 HTML 转换为 Word 文档。
+ *
+ * 负责段落、标题、列表、表格、代码块、链接和图片映射，并返回无法插入的资源警告。
+ */
 class DocxRenderer {
     fun render(html: String, target: Path): List<String> =
         render(html, target, includeContents = false)
@@ -39,6 +44,7 @@ class DocxRenderer {
     ): List<String> {
         val warnings = mutableListOf<String>()
         XWPFDocument().use { document ->
+            // HTML 渲染器统一把正文包在 article.markdown-body 中，Word 只消费这一部分。
             val root = Jsoup.parse(html)
                 .selectFirst("article.markdown-body")
                 ?: error("Missing printable Markdown body")
@@ -49,6 +55,9 @@ class DocxRenderer {
     }
 }
 
+/**
+ * 在单个 [XWPFDocument] 上执行 DOM 到 Word 结构的逐块映射。
+ */
 private class DocxWriter(
     private val document: XWPFDocument,
     private val warnings: MutableList<String>,
@@ -67,6 +76,7 @@ private class DocxWriter(
     }
 
     private fun renderBlock(element: Element, quoteDepth: Int = 0) {
+        // 块级元素按结构递归处理；未知标签退化为普通段落。
         when (element.tagName()) {
             "h1", "h2", "h3", "h4", "h5", "h6" -> renderHeading(element, quoteDepth)
             "p" -> renderParagraph(element, quoteDepth)
@@ -125,6 +135,7 @@ private class DocxWriter(
     }
 
     private fun renderList(element: Element, depth: Int, quoteDepth: Int) {
+        // 嵌套列表保持独立段落层级，任务列表则直接沿用 HTML 中的任务标记。
         val ordered = element.tagName() == "ol"
         var number = element.attr("start").toIntOrNull() ?: 1
         element.children().filter { it.tagName() == "li" }.forEach { item ->
@@ -191,6 +202,7 @@ private class DocxWriter(
             rowProperties.addNewCantSplit()
             cells.forEachIndexed { columnIndex, cellElement ->
                 val cell = row.getCell(columnIndex)
+                // 表头使用浅灰，正文使用交替底色，形成类似 Markdown 预览的斑马纹。
                 cell.setColor(
                     when {
                         header -> "F6F8FA"
@@ -246,6 +258,7 @@ private class DocxWriter(
     }
 
     private fun renderContents() {
+        // 使用 Word 的 TOC 域而不是生成静态文本，打开文档后可刷新页码和标题。
         val title = newParagraph(0)
         title.setSpacingAfter(120)
         title.setSpacingBetween(1.15, LineSpacingRule.AUTO)
@@ -270,6 +283,7 @@ private class DocxWriter(
     }
 
     private fun configurePage() {
+        // A4 尺寸和页边距使用 twip（1/20 磅）为单位。
         val body = document.document.body
         val section = if (body.isSetSectPr) body.sectPr else body.addNewSectPr()
         val size = if (section.isSetPgSz) section.pgSz else section.addNewPgSz()
@@ -323,6 +337,7 @@ private class DocxWriter(
     }
 
     private fun appendInline(node: Node, paragraph: XWPFParagraph, style: InlineStyle) {
+        // 行内样式通过不可变副本向下传递，嵌套标签会自然叠加粗体、斜体等效果。
         when (node) {
             is TextNode -> appendText(paragraph, node.wholeText, style)
             is Element -> when (node.tagName()) {
@@ -474,6 +489,7 @@ private class DocxWriter(
             else -> return null
         }
         val dimensions = if (type == PictureType.SVG) {
+            // SVG 无法由 ImageIO 读取尺寸，优先使用 width/height，再回退到 viewBox。
             svgDimensions(bytes)
         } else {
             ImageIO.read(ByteArrayInputStream(bytes))?.let {

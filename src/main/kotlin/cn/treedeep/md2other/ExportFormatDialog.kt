@@ -14,6 +14,9 @@ import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
 
+/**
+ * 插件支持的导出格式，扩展名同时用于保存对话框的默认过滤。
+ */
 internal enum class ExportFormat(
     val extension: String,
 ) {
@@ -25,6 +28,9 @@ internal enum class ExportFormat(
         get() = Md2OtherBundle.message("format.${name.lowercase()}")
 }
 
+/**
+ * 导出对话框中可持久化的选项。
+ */
 internal data class ExportOptions(
     val format: ExportFormat,
     val splitPages: Boolean,
@@ -41,6 +47,11 @@ internal data class ExportOptions(
     }
 }
 
+/**
+ * 导出前选择格式和参数的统一入口。
+ *
+ * 三种格式共用固定宽度和高度，避免切换格式时窗口跳动；不可用的选项按需隐藏。
+ */
 internal class ExportFormatDialog(
     private val initialOptions: ExportOptions,
 ) : DialogWrapper(true) {
@@ -72,6 +83,7 @@ internal class ExportFormatDialog(
         navigation.isSelected = initialOptions.includeNavigation
         singleImage.addActionListener { updateDpiChoices() }
         init()
+        // 布局完成后再设置标题，确保 macOS 根据最终窗口宽度重新计算标题位置。
         title = Md2OtherBundle.message("dialog.title")
     }
 
@@ -111,6 +123,7 @@ internal class ExportFormatDialog(
         formatChooser.addActionListener { updateOptions() }
         navigation.text = Md2OtherBundle.message("dialog.navigation.pdf")
         explanation.text = Md2OtherBundle.message("dialog.png.explanation")
+        // 高度按所有格式中最多的行数计算，之后隐藏无关行，保证切换时尺寸稳定。
         val dialogSize = Dimension(JBUI.scale(350), content.preferredSize.height)
         content.preferredSize = dialogSize
         content.minimumSize = dialogSize
@@ -129,6 +142,7 @@ internal class ExportFormatDialog(
     }
 
     private fun updateOptions() {
+        // PNG 使用图片专用选项，PDF 和 Word 使用导航选项。
         val format = ExportFormat.entries[formatChooser.selectedIndex]
         val isPng = format == ExportFormat.PNG
         singleImageLabel.isVisible = isPng
@@ -184,6 +198,7 @@ internal class ExportFormatDialog(
     }
 
     private fun updateDpiChoices() {
+        // 单张长图限制在 200 DPI，降低超大文档超过图片高度上限的概率。
         val options = if (singleImage.isSelected) SINGLE_IMAGE_DPI else ALL_DPI
         val selected = dpiChooser.selectedItem?.toString()?.toIntOrNull()
         val fallback = if (singleImage.isSelected) 200 else 300

@@ -7,6 +7,9 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 
+/**
+ * 使用 openhtmltopdf 将统一的可打印 HTML 输出为 PDF。
+ */
 class PdfRenderer {
     fun render(html: String, target: Path) {
         Files.newOutputStream(target).use { output ->
@@ -24,6 +27,7 @@ class PdfRenderer {
         weight: Int,
         stream: () -> InputStream,
     ) {
+        // 显式注册中文字体，避免生成 PDF 时依赖运行环境中的系统字体。
         builder.useFont(
             FSSupplier<InputStream>(stream),
             "Md2Other Sans",

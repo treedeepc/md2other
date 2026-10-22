@@ -19,6 +19,11 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
+/**
+ * 图片解析结果。
+ *
+ * 网络图片会下载到临时文件；[close] 必须在本次导出结束后调用，以清理这些文件。
+ */
 data class ImageResolution(
     val html: String,
     val warnings: List<String>,
@@ -31,6 +36,11 @@ data class ImageResolution(
     }
 }
 
+/**
+ * 将 Markdown 中的本地图片和网络图片转换为渲染器可直接读取的 `file:` URL。
+ *
+ * 网络请求采用有限并发和总超时；无法解析的图片会替换为占位文本，不中断整篇导出。
+ */
 class ImageResolver(
     private val httpClient: HttpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5))
@@ -41,6 +51,7 @@ class ImageResolver(
     private val totalTimeout: Duration = Duration.ofSeconds(30),
 ) {
     fun resolve(html: String, baseDir: Path): ImageResolution {
+        // 第一阶段处理本地资源；第二阶段并发下载远程图片，避免网络问题阻塞全文。
         val document = Jsoup.parse(html, "", org.jsoup.parser.Parser.xmlParser())
         val remoteImages = document.select("img[src]").filter {
             it.attr("src").startsWith("http://") || it.attr("src").startsWith("https://")
@@ -61,6 +72,7 @@ class ImageResolver(
             }
 
         if (remoteImages.isNotEmpty()) {
+            // 限制并发数，既缩短整体等待时间，也避免同时下载过多图片。
             val executor = Executors.newFixedThreadPool(4)
             try {
                 val futures = remoteImages.map { image ->
@@ -116,6 +128,7 @@ class ImageResolver(
         val response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream())
         val contentLength = response.headers().firstValueAsLong("Content-Length").orElse(-1L)
         val contentType = response.headers().firstValue("Content-Type").orElse("").lowercase()
+        // 只接受成功响应的图片类型，并在已知长度时提前拒绝超大资源。
         if (response.statusCode() !in 200..299 ||
             !contentType.startsWith("image/") ||
             contentLength > maxImageBytes
@@ -132,6 +145,7 @@ class ImageResolver(
             }
             val target = Files.createTempFile("md2other-image-", suffix)
             try {
+                // 服务端不一定提供 Content-Length，因此写入过程中仍需再次检查大小。
                 response.body().use { input ->
                     Files.newOutputStream(target).use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -163,6 +177,7 @@ class ImageResolver(
         val path = if (source.startsWith("file:")) {
             Paths.get(URI(source))
         } else {
+            // 路径可能包含 URL 编码空格或查询串，需要解码后再相对 Markdown 文件定位。
             val decoded = runCatching {
                 URLDecoder.decode(
                     source.substringBefore('?').replace("+", "%2B"),

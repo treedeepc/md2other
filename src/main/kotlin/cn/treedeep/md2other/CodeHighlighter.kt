@@ -2,6 +2,11 @@ package cn.treedeep.md2other
 
 import org.jsoup.nodes.Entities
 
+/**
+ * 轻量级代码词法高亮器，输出带 CSS 类名的安全 HTML。
+ *
+ * 不追求完整语法分析，只在导出场景下稳定区分注释、字符串、数字、关键字和函数名。
+ */
 internal class CodeHighlighter {
     fun highlight(source: String, language: String): String {
         val family = familyOf(language)
@@ -35,6 +40,7 @@ internal class CodeHighlighter {
                     }
                     val end = quotedEnd(source, index, delimiter)
                     val next = source.indexOfFirstNonWhitespace(end)
+                    // JSON 中后面紧跟冒号的字符串视为对象键，其余字符串使用普通字符串颜色。
                     val css = if (family == Family.JSON && next < source.length && source[next] == ':') {
                         "code-key"
                     } else {
@@ -70,6 +76,7 @@ internal class CodeHighlighter {
                 source[index].isIdentifierStart() -> {
                     val end = identifierEnd(source, index)
                     val word = source.substring(index, end)
+                    // 按关键字、字面量、函数调用、类型名的优先级选择样式。
                     val css = when {
                         word in keywords -> "code-keyword"
                         word == "true" || word == "false" || word == "null" -> "code-literal"
@@ -174,6 +181,7 @@ internal class CodeHighlighter {
     }
 
     private fun familyOf(language: String): Family = when (language.lowercase()) {
+        // 同一语法家族复用规则，避免为每种别名单独实现。
         "kotlin", "kt", "kts" -> Family.KOTLIN
         "java" -> Family.JAVA
         "json", "json5" -> Family.JSON

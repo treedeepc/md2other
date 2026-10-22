@@ -11,6 +11,11 @@ import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Entities
 
+/**
+ * Markdown 到可打印 HTML 的统一渲染入口。
+ *
+ * 在 Flexmark 输出基础上补充任务列表、代码高亮、表格斑马纹、显式分隔线和 PDF 书签结构。
+ */
 class MarkdownHtmlRenderer {
     private val codeHighlighter = CodeHighlighter()
     private val extensions = listOf(
@@ -28,6 +33,7 @@ class MarkdownHtmlRenderer {
     fun render(markdown: String): String = render(markdown, includeBookmarks = false)
 
     fun render(markdown: String, includeBookmarks: Boolean): String {
+        // Flexmark 会把独立 `<hr>` 当作普通段落；先用占位符保护，渲染后再恢复成真正节点。
         val protectedMarkdown = protectExplicitHorizontalRules(markdown)
         val markdownDocument = parser.parse(protectedMarkdown.content)
         var body = renderer.render(markdownDocument)
@@ -52,6 +58,7 @@ class MarkdownHtmlRenderer {
     }
 
     private fun normalizePrintableHtml(body: String, includeBookmarks: Boolean): PrintableHtml {
+        // Jsoup 阶段统一处理三种导出器都需要的基础视觉结构。
         val document = Jsoup.parseBodyFragment(body)
         val outline = if (includeBookmarks) addBookmarks(document) else ""
         document.select("input[type=checkbox]").forEach { input ->
@@ -65,6 +72,7 @@ class MarkdownHtmlRenderer {
             input.replaceWith(marker)
         }
         document.select("pre > code").forEach { block ->
+            // 高亮器只处理带 language-* 标记的代码块，未知语言保持纯文本。
             val language = block.classNames()
                 .firstOrNull { it.startsWith("language-") }
                 ?.removePrefix("language-")
@@ -84,6 +92,7 @@ class MarkdownHtmlRenderer {
     }
 
     private fun addBookmarks(document: Document): String {
+        // 用栈把标题序列转换为层级书签，供 PDF 大纲直接消费。
         val headings = document.select("h1, h2, h3, h4, h5, h6")
         if (headings.isEmpty()) return ""
 
@@ -107,6 +116,7 @@ class MarkdownHtmlRenderer {
     }
 
     private fun protectExplicitHorizontalRules(markdown: String): ProtectedMarkdown {
+        // 代码围栏内的 `---` 或 `<hr>` 是代码内容，不能被误识别为文档分隔线。
         val explicitRules = linkedMapOf<String, String>()
         var fence: String? = null
         val lines = markdown.lineSequence().mapIndexed { index, line ->
