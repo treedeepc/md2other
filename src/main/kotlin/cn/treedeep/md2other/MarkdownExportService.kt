@@ -252,10 +252,11 @@ class MarkdownExportService(private val project: Project) {
  * 读取编辑器中的最新文本；存在未保存修改时也能导出当前内容。
  */
 internal object MarkdownDocumentReader {
-    fun read(file: VirtualFile): String = ReadAction.compute<String, RuntimeException> {
-        val document = FileDocumentManager.getInstance().getDocument(file)
-        document?.text ?: VfsUtilCore.loadText(file)
-    }
+    fun read(file: VirtualFile): String =
+        ReadAction.nonBlocking<String> {
+            val document = FileDocumentManager.getInstance().getDocument(file)
+            document?.text ?: VfsUtilCore.loadText(file)
+        }.executeSynchronously()
 }
 
 /**
